@@ -1041,6 +1041,19 @@ function standBalken(wert, soll){
   return `<div style="flex:0 0 62px;background:var(--line,#e6ded7);border-radius:6px;height:6px;overflow:hidden">
       <div style="width:${anteil}%;height:100%;background:${fertig?"var(--green,#2E9E5B)":"var(--orange,#E8600B)"}"></div></div>`;
 }
+// 30.11.2026: fehlende/doppelte Theorie-Themen - rechnet der Fahrschulmanager,
+// hier nur die kleine Zeile darunter. Ohne Luecke (Soll erreicht): nichts.
+function themenLueckeHtml(l){
+  if(!l)return "";
+  const nk=x=>x.nr+(x.kurz?" "+x.kurz:"");
+  const t=[];
+  if(l.fehlt&&l.fehlt.length)t.push(l.noch<l.fehlt.length
+    ?`noch ${l.noch} ${l.noch===1?"Thema":"Themen"} · offen: ${l.fehlt.map(x=>x.nr).join(", ")}`
+    :"fehlt: "+l.fehlt.map(nk).join(", "));
+  if(l.doppelt&&l.doppelt.length)t.push("doppelt: "+l.doppelt.map(nk).join(", "));
+  if(l.ohne_thema)t.push("ohne Thema: "+l.ohne_thema);
+  return t.length?`<div class="themen-luecke" style="font-size:11.5px;color:var(--gray,#6A6A6A);padding:0 0 4px">${esc(t.join(" · "))}</div>`:"";
+}
 function standZeile(name, wert, soll){
   const fertig=soll&&wert>=soll;
   return `<div style="display:flex;align-items:center;gap:9px;padding:3px 0;font-size:13px">
@@ -1070,7 +1083,7 @@ function standKlasseZeilen(e){
       <div style="flex:0 0 62px"></div></div>`;
   }
   if(e.sonstiges>0)z+=standZeile("Sonstige",e.sonstiges,0);
-  if(e.zusatzstoff_soll)z+=standZeile("Theorie Zusatzstoff",e.zusatzstoff,e.zusatzstoff_soll);
+  if(e.zusatzstoff_soll)z+=standZeile("Theorie Zusatzstoff",e.zusatzstoff,e.zusatzstoff_soll)+themenLueckeHtml(e.zusatzstoff_luecke);
   return z;
 }
 // Zwei Klassen auf einer Kartei: bis zum 11.09.2026 standen beide
@@ -1088,7 +1101,7 @@ function standMehrklassenKarte(st){
       <div style="font-weight:700;font-size:13px;margin-bottom:2px">Klasse ${esc(e.klasse)}</div>
       ${standKlasseZeilen(e)}</div>`).join("")}
     ${(g.soll||st.zusatzstoff_unklar)?`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">
-      ${g.soll?standZeile("Theorie Grundstoff (gemeinsam)",g.ist,g.soll):""}
+      ${g.soll?standZeile("Theorie Grundstoff (gemeinsam)",g.ist,g.soll)+themenLueckeHtml(g.luecke):""}
       ${st.zusatzstoff_unklar?standZeile("Zusatzstoff (Klasse unklar)",st.zusatzstoff_unklar,0):""}</div>`:""}
     ${nt.einheiten>0?`<div style="font-size:11.5px;color:#B07800;margin-top:7px">${
       nt.einheiten} Std. ohne Klasse – nicht trennbar${nt.anzahl?" ("+nt.anzahl+" Fahrstunden)":""}</div>`:""}
@@ -1120,8 +1133,8 @@ function akteStandHtml(staende){
         <div style="flex:0 0 62px"></div></div>`;
     }
     if(st.sonstiges>0)z+=standZeile("Sonstige",st.sonstiges,0);
-    if(st.grundstoff_soll)z+=standZeile("Theorie Grundstoff",st.grundstoff,st.grundstoff_soll);
-    if(st.zusatzstoff_soll)z+=standZeile("Theorie Zusatzstoff",st.zusatzstoff,st.zusatzstoff_soll);
+    if(st.grundstoff_soll)z+=standZeile("Theorie Grundstoff",st.grundstoff,st.grundstoff_soll)+themenLueckeHtml(st.grundstoff_luecke);
+    if(st.zusatzstoff_soll)z+=standZeile("Theorie Zusatzstoff",st.zusatzstoff,st.zusatzstoff_soll)+themenLueckeHtml(st.zusatzstoff_luecke);
     if(!st.grundstoff_soll&&!st.zusatzstoff_soll)z+=standZeile("Theorie-Teilnahmen",st.theorie_teilnahmen,0);
     return `<div class="card" style="cursor:default;display:block">
       <div class="eyebrow">Ausbildungsstand${staende.length>1&&st.klasse?" · Klasse "+esc(st.klasse):""}</div>
@@ -3539,6 +3552,400 @@ function zeichneTermine(t){
   liste.innerHTML=h;
 }
 
+// ================= Personalakte: Dokumente (14.12.2026, Stufe 1) =================
+// Nur angehaengt: die bestehenden Funktionen werden umhuellt, nicht umgeschrieben.
+// Die Dokumente liegen NICHT beim Bot, sondern im Manager. Die App bekommt dort
+// einen eigenen, an die Person gebundenen Schluessel (Anmeldung mit dem eigenen
+// Passwort) und laedt Dateien nur ueber Einmal-Links (60 s).
+// Bürokräfte melden sich mit ihrem Manager-Zugang an und sehen nur "Dokumente" und "Ich".
+const PA_BASIS=String(window.FUCHS_PA_BASIS||"https://manager.fahrsyn.de").replace(/\/$/,"");
+const PA_SPEICHER="fuchs_pa_sitzung";
+let PA=null, PA_OFFEN=0, PA_LISTE=null, PA_REITER="offen", PA_BUERO_REITER="dokumente";
+(function(){
+  const st=document.createElement("style");
+  st.textContent=`.pa-badge{display:inline-block;min-width:20px;padding:0 7px;margin-left:6px;border-radius:10px;background:#E0740B;color:#fff;font-size:12px;line-height:20px;text-align:center;font-weight:800;vertical-align:1px}
+  .pa-tabs{display:flex;gap:6px;margin:4px 0 12px}.pa-tabs button{flex:1;min-height:42px;border-radius:12px;border:1.5px solid #F67B32;background:#fff;color:#C4561A;font:inherit;font-weight:700;font-size:14.5px}
+  .pa-tabs button.an{background:#F67B32;color:#fff}
+  .pa-seiten{margin:8px -4px}.pa-seiten canvas{display:block;width:100%;height:auto;margin:0 0 10px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.25);border-radius:2px}
+  .pa-check{display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:700;line-height:1.35;padding:12px;border-radius:12px;background:#FFF6EE;border:1.5px solid #F2C9A5}
+  .pa-check input{width:22px;height:22px;flex:none;margin:0}.pa-check.aus{opacity:.55}
+  .pa-sig{position:relative;border:2px dashed #C9B8A8;border-radius:12px;background:#fff;touch-action:none;margin-top:10px}
+  .pa-sig canvas{display:block;width:100%;height:180px;touch-action:none}
+  .pa-sig .linie{position:absolute;left:14px;right:14px;bottom:38px;border-bottom:1px solid #DDD;pointer-events:none}
+  .pa-sig .ph{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:#AAA;font-size:12.5px;pointer-events:none}
+  .pa-chip{display:inline-block;font-size:11.5px;font-weight:700;border-radius:8px;padding:1px 7px;background:#EEE;color:#555}
+  .pa-chip.o{background:#FDEBDD;color:#C4561A}.pa-chip.g{background:#E9F6EE;color:#23784A}`;
+  document.head.appendChild(st);
+})();
+function paLesen(){try{const r=JSON.parse(localStorage.getItem(PA_SPEICHER)||"null");return r&&r.token?r:null;}catch(e){return null;}}
+function paMerken(){try{if(PA)localStorage.setItem(PA_SPEICHER,JSON.stringify(PA));else localStorage.removeItem(PA_SPEICHER);}catch(e){}}
+PA=paLesen();
+const paBuero=()=>!FL&&PA&&PA.art==="buero";
+async function paFetch(pfad,opt){
+  opt=opt||{};
+  const h={};
+  if(PA&&PA.token)h.Authorization="Bearer "+PA.token;
+  if(opt.body)h["Content-Type"]="application/json";
+  try{
+    const r=await fetch(PA_BASIS+pfad,{method:opt.method||"GET",headers:h,body:opt.body?JSON.stringify(opt.body):undefined,cache:"no-store",credentials:"omit"});
+    let d=null;try{d=await r.json();}catch(e){}
+    if(r.status===401&&PA&&!opt.ohneAbmelden){PA=null;paMerken();}
+    if(!r.ok)return {ok:false,status:r.status,fehler:(d&&d.fehler)||fehlerText(r.status)};
+    return d||{ok:true};
+  }catch(e){return {ok:false,status:0,fehler:fehlerText(0)};}
+}
+function paAbmelden(){
+  if(PA&&PA.token)paFetch("/api/pa-app/abmelden",{method:"POST",body:{},ohneAbmelden:true});
+  PA=null;PA_LISTE=null;PA_OFFEN=0;paMerken();
+}
+async function paAnmelden(daten){
+  const d=await paFetch("/api/pa-app/anmelden",{method:"POST",body:daten,ohneAbmelden:true});
+  if(d&&d.ok&&d.token){PA={token:d.token,name:d.name||"",art:d.art,fl:daten.art==="fl"?daten.kuerzel:""};paMerken();PA_OFFEN=d.offen||0;}
+  return d;
+}
+async function paLaden(){
+  if(PA&&PA.art==="fl"&&PA.fl!==FL&&FL){PA=null;paMerken();}
+  if(!PA){PA_LISTE=null;return null;}
+  const d=await paFetch("/api/pa-app/dokumente");
+  if(d&&d.ok){PA_LISTE=d;PA_OFFEN=d.anzahl_offen||0;}
+  return d;
+}
+const paDatum=t=>t?`${t.slice(8,10)}.${t.slice(5,7)}.${t.slice(0,4)}`:"";
+const paZeit=t=>t?`${paDatum(t)}, ${t.slice(11,16)} Uhr`:"";
+// ---------- Karte und Hinweis auf der Startseite (Fahrlehrer) ----------
+function paKarteHtml(){
+  const sub=PA?"Verträge, Infos und Abrechnungen von der Geschäftsführung":"Einmal mit deinem Passwort freischalten";
+  return `<div class="card klick zeile" id="paKarte" onclick="navSub('dokumente')">
+    <div class="nr" style="background:#FFF1E6">📄</div>
+    <div class="info"><div class="titel">Dokumente<span class="pa-badge" id="paBadge"${PA_OFFEN?"":" hidden"}>${PA_OFFEN||""}</span></div><div class="sub">${sub}</div></div>
+    <div class="play">›</div></div>`;
+}
+function paHinweisHtml(){
+  if(!PA_OFFEN)return "";
+  return `<div class="card klick" id="paHinweis" onclick="navSub('dokumente')" style="border-left:5px solid #E0740B;background:#FFF6EE">
+    <div style="font-weight:800">📄 ${PA_OFFEN===1?"Ein neues Dokument wartet":PA_OFFEN+" Dokumente warten"} auf dich</div>
+    <div class="meta" style="font-size:12.5px;margin-top:2px">Tippe hier, um es zu öffnen.</div></div>`;
+}
+function paStartAktualisieren(){
+  const m=main();if(!m||!FL)return;
+  let k=document.getElementById("paKarte");
+  const erste=m.querySelector(".card.klick.zeile");
+  if(!k&&erste){erste.insertAdjacentHTML("beforebegin",paKarteHtml());k=document.getElementById("paKarte");}
+  else if(k){k.outerHTML=paKarteHtml();}
+  const h=document.getElementById("paHinweis");if(h)h.remove();
+  const ziel=document.getElementById("paKarte");
+  if(ziel&&PA_OFFEN){const kopf=ziel.previousElementSibling;(kopf||ziel).insertAdjacentHTML(kopf?"afterend":"beforebegin",paHinweisHtml());}
+}
+const _paAlt_viewSchueler=viewSchueler;
+viewSchueler=function(){
+  const r=_paAlt_viewSchueler.apply(this,arguments);
+  try{paStartAktualisieren();
+    paLaden().then(()=>{if(document.getElementById("paKarte"))paStartAktualisieren();});
+    if(location.hash==="#dokumente"){try{history.replaceState(history.state,"",location.pathname+location.search);}catch(e){}setTimeout(()=>navSub("dokumente"),0);}
+  }catch(e){}
+  return r;
+};
+const _paAlt_navSub=navSub;
+navSub=function(view){
+  if(view==="dokumente"){try{history.pushState({fahrlehrer:1,view},"");}catch(e){}viewDokumente();return;}
+  return _paAlt_navSub.apply(this,arguments);
+};
+// Fahrlehrer-Anmeldung: dasselbe Passwort schaltet auch die Dokumente frei.
+const _paAlt_login=login;
+login=async function(){
+  const fl=(document.getElementById("flSel")||{}).value||"", pw=(document.getElementById("flPw")||{}).value||"";
+  const r=await _paAlt_login.apply(this,arguments);
+  try{if(TOKEN&&FL===fl&&pw){const d=await paAnmelden({art:"fl",kuerzel:fl,passwort:pw});if(d&&d.ok&&document.getElementById("paKarte"))paStartAktualisieren();}}catch(e){}
+  return r;
+};
+const _paAlt_abmelden=abmelden;
+abmelden=function(){paAbmelden();return _paAlt_abmelden.apply(this,arguments);};
+const _paAlt_sitzungAbgelaufen=sitzungAbgelaufen;
+sitzungAbgelaufen=function(){if(PA&&PA.art==="fl"){PA=null;paMerken();}return _paAlt_sitzungAbgelaufen.apply(this,arguments);};
+const _paAlt_setKopf=setKopf;
+setKopf=function(){
+  const r=_paAlt_setKopf.apply(this,arguments);
+  if(paBuero()){const k=document.getElementById("kopfrechts");
+    if(k)k.innerHTML=`<div class="eb">Büro</div><b>${esc(PA.name)}</b><br><a href="#" class="abmeldebtn" onclick="paBueroAbmelden();return false">Abmelden</a>`;}
+  return r;
+};
+// Start: Büro-Sitzung wiederherstellen (Fahrlehrer laufen wie bisher)
+const _paAlt_sitzungWiederherstellen=sitzungWiederherstellen;
+sitzungWiederherstellen=async function(){
+  if(!sitzungLesen()&&PA&&PA.art==="buero"){paBueroStart();return true;}
+  return _paAlt_sitzungWiederherstellen.apply(this,arguments);
+};
+// Anmeldeseite: Zugang für Bürokräfte darunter
+const _paAlt_init=init;
+init=async function(){
+  const r=await _paAlt_init.apply(this,arguments);
+  try{
+    const box=document.querySelector(".login");
+    if(box&&!document.getElementById("paBueroLink")){
+      box.insertAdjacentHTML("beforeend",`<div style="margin-top:18px;border-top:1px solid #EEE;padding-top:12px">
+        <a href="#" id="paBueroLink" style="color:#C4561A;font-weight:700;font-size:14px">Büro? Hier mit dem Manager-Zugang anmelden</a></div>`);
+      document.getElementById("paBueroLink").onclick=e=>{e.preventDefault();paBueroLogin();};
+    }
+  }catch(e){}
+  return r;
+};
+function paBueroLogin(){
+  setKopf();
+  main().innerHTML=`<div class="login">
+     <img src="/app/fuchs-icon.png" alt="Fuchs">
+     <div class="eyebrow">Büro</div><h1>Anmelden</h1>
+     <div class="meta" style="line-height:1.5">Mit derselben E-Mail und demselben Passwort wie im FUCHS-Manager.<br>Hier siehst du deine persönlichen Dokumente.</div>
+     <input id="paMail" class="app-input" type="email" autocomplete="username" placeholder="E-Mail">
+     <input id="paPw" class="app-input" type="password" autocomplete="current-password" placeholder="Passwort">
+     <button class="btn-primary" id="paBtn">Anmelden</button>
+     <div class="fehler" id="paErr"></div>
+     <div style="margin-top:14px"><a href="#" id="paZurFl" style="color:#C4561A;font-size:14px">‹ zurück zur Fahrlehrer-Anmeldung</a></div></div>`;
+  const los=async()=>{
+    const email=document.getElementById("paMail").value.trim(), pw=document.getElementById("paPw").value;
+    const err=document.getElementById("paErr"), b=document.getElementById("paBtn");
+    if(!email||!pw){err.textContent="Bitte E-Mail und Passwort eingeben.";return;}
+    b.disabled=true;b.textContent="Meldet an …";err.textContent="";
+    const d=await paAnmelden({art:"buero",email,passwort:pw});
+    b.disabled=false;b.textContent="Anmelden";
+    if(!d||!d.ok){err.textContent=(d&&d.fehler)||"Anmeldung nicht möglich.";return;}
+    try{history.pushState({fahrlehrer:1,view:"pa"},"");}catch(e){}
+    paBueroStart();
+  };
+  document.getElementById("paBtn").onclick=los;
+  document.getElementById("paPw").onkeydown=e=>{if(e.key==="Enter")los();};
+  document.getElementById("paZurFl").onclick=e=>{e.preventDefault();init();};
+}
+function paBueroAbmelden(){paAbmelden();setKopf();init();}
+function paBueroStart(){setKopf();if(PA_BUERO_REITER==="ich")viewIch();else viewDokumente();}
+function paBueroReiter(){
+  if(!paBuero())return "";
+  return `<div class="pa-tabs"><button class="${PA_BUERO_REITER==="dokumente"?"an":""}" onclick="PA_BUERO_REITER='dokumente';viewDokumente()">📄 Dokumente${PA_OFFEN?` <span class="pa-badge">${PA_OFFEN}</span>`:""}</button>
+    <button class="${PA_BUERO_REITER==="ich"?"an":""}" onclick="PA_BUERO_REITER='ich';viewIch()">👤 Ich</button></div>`;
+}
+window.addEventListener("popstate",function(){
+  if(FL||!paBuero())return;
+  try{history.pushState({fahrlehrer:1,view:"pa"},"");}catch(e){}
+  paBueroStart();
+});
+async function viewIch(){
+  if(!paBuero())return;
+  main().innerHTML=`${paBueroReiter()}<div><div class="eyebrow">Büro</div><h1>Ich</h1></div><div class="meta" style="padding:20px 0">Einen Moment …</div>`;
+  const d=await paFetch("/api/pa-app/ich");
+  if(!d.ok){if(!PA){paBueroAbmelden();return;}main().innerHTML=paBueroReiter()+`<div class="card" style="border-left:5px solid #C0392B">${esc(d.fehler)}</div>`;return;}
+  PA_OFFEN=d.offen||0;
+  main().innerHTML=`${paBueroReiter()}<div><div class="eyebrow">Büro</div><h1>Ich</h1></div>
+    <div class="card"><div class="titel" style="font-weight:800;font-size:17px">${esc(d.name)}</div>
+      <div class="meta" style="margin-top:4px">${esc(d.filiale?("Filiale "+d.filiale):"")}</div>
+      <div class="meta" style="margin-top:8px;font-size:12.5px">Du bist mit deinem Manager-Zugang angemeldet. In dieser App siehst du als Bürokraft nur deine eigenen Dokumente.</div></div>
+    <button class="btn-ghost" onclick="paBueroAbmelden()">Abmelden</button>`;
+}
+// ---------- Dokumente: Liste ----------
+function paKopf(){
+  return paBuero()?paBueroReiter()+`<div><div class="eyebrow">Büro</div><h1>Dokumente</h1></div>`
+    :`<div><a href="#" onclick="history.back();return false" style="color:#C4561A;font-weight:700;text-decoration:none">‹ Zurück</a></div><div><div class="eyebrow">Fahrlehrer-Bereich</div><h1>Dokumente</h1></div>`;
+}
+function paFreischalten(meldung){
+  main().innerHTML=`${paKopf()}<div class="card">
+    <div style="font-weight:800;margin-bottom:4px">🔒 Deine Dokumente sind extra geschützt</div>
+    <div class="meta" style="font-size:13.5px;line-height:1.45">Bitte gib einmal dein App-Passwort ein. Danach bleiben sie auf diesem Gerät freigeschaltet.</div>
+    <input id="paFlPw" class="app-input" type="password" autocomplete="current-password" placeholder="Passwort" style="margin-top:10px">
+    <button class="btn-primary" id="paFlBtn">Freischalten</button>
+    <div class="fehler" id="paFlErr">${esc(meldung||"")}</div></div>`;
+  const los=async()=>{
+    const pw=document.getElementById("paFlPw").value, err=document.getElementById("paFlErr"), b=document.getElementById("paFlBtn");
+    if(!pw){err.textContent="Bitte Passwort eingeben.";return;}
+    b.disabled=true;err.textContent="";
+    const d=await paAnmelden({art:"fl",kuerzel:FL,passwort:pw});
+    b.disabled=false;
+    if(!d||!d.ok){err.textContent=(d&&d.fehler)||"Das hat nicht geklappt.";return;}
+    viewDokumente();
+  };
+  document.getElementById("paFlBtn").onclick=los;
+  document.getElementById("paFlPw").onkeydown=e=>{if(e.key==="Enter")los();};
+}
+async function viewDokumente(){
+  if(!FL&&!paBuero()){init();return;}
+  if(PA&&PA.art==="fl"&&PA.fl!==FL){PA=null;paMerken();}
+  if(!PA){if(paBuero()===false&&!FL){init();return;}paFreischalten();return;}
+  main().innerHTML=`${paKopf()}<div class="meta" style="padding:20px 0">Einen Moment …</div>`;
+  const d=await paLaden();
+  if(!d||!d.ok){
+    if(!PA){if(FL)paFreischalten("Bitte neu freischalten.");else init();return;}
+    main().innerHTML=`${paKopf()}<div class="card" style="border-left:5px solid #C0392B"><div style="font-weight:800">Die Dokumente konnten nicht geladen werden</div>
+      <div style="font-size:13.5px">${esc(d&&d.fehler||"")}</div></div><button class="btn-primary" onclick="viewDokumente()">Noch einmal versuchen</button>`;
+    return;
+  }
+  const liste=PA_REITER==="archiv"?d.archiv:d.offen;
+  const zeile=x=>{
+    const chip=x.offen?(x.unterschrift?`<span class="pa-chip o">bitte unterschreiben</span>`:x.art==="lohn"?`<span class="pa-chip o">neu</span>`:`<span class="pa-chip o">bitte bestätigen</span>`)
+      :(x.unterschrieben_am?`<span class="pa-chip g">✓ unterschrieben ${esc(paDatum(x.unterschrieben_am))}</span>`:`<span class="pa-chip g">✓ ${x.art==="lohn"?"geöffnet":"erhalten"} ${esc(paDatum(x.erledigt_am))}</span>`);
+    return `<div class="card klick zeile" onclick="viewDokument(${Number(x.id)})">
+      <div class="nr" style="background:${x.offen?"#FDEBDD":"#F1F1F1"}">${x.art==="lohn"?"💶":x.unterschrift?"✍️":"ℹ️"}</div>
+      <div class="info"><div class="titel">${esc(x.titel)}</div>
+        <div class="sub">${esc(x.art_text)} · ${esc(paDatum(x.erstellt_am))}${x.frist&&x.offen?` · <b>Frist ${esc(paDatum(x.frist))}</b>`:""}</div>
+        <div style="margin-top:4px">${chip}</div></div><div class="play">›</div></div>`;
+  };
+  main().innerHTML=`${paKopf()}
+    <div class="pa-tabs"><button class="${PA_REITER==="offen"?"an":""}" onclick="PA_REITER='offen';viewDokumente()">Offen${d.offen.length?` <span class="pa-badge">${d.offen.length}</span>`:""}</button>
+      <button class="${PA_REITER==="archiv"?"an":""}" onclick="PA_REITER='archiv';viewDokumente()">Archiv (${d.archiv.length})</button></div>
+    ${liste.length?liste.map(zeile).join(""):`<div class="card" style="cursor:default"><div class="meta">${PA_REITER==="archiv"?"Noch nichts im Archiv.":"Keine offenen Dokumente – alles erledigt. 👍"}</div></div>`}
+    <div class="meta" style="font-size:12px;margin-top:6px">Nur du siehst deine Dokumente. Jedes Öffnen wird mit Zeit und Gerät festgehalten.</div>`;
+}
+// ---------- Ein Dokument: ansehen, bestätigen, unterschreiben ----------
+let PA_PDFJS=null;
+function paPdfjs(){
+  if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
+  if(!PA_PDFJS)PA_PDFJS=new Promise((ok,no)=>{
+    const s=document.createElement("script");s.src=PA_BASIS+"/api/pa-app/pdfjs/pdf.min.js";
+    s.onload=()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc=PA_BASIS+"/api/pa-app/pdfjs/pdf.worker.min.js";ok(window.pdfjsLib);};
+    s.onerror=()=>{PA_PDFJS=null;no(new Error("Die Anzeige konnte nicht geladen werden."));};
+    document.head.appendChild(s);
+  });
+  return PA_PDFJS;
+}
+async function paDateiHolen(id,fassung,zweck){
+  const l=await paFetch("/api/pa-app/dokument/"+id+"/link",{method:"POST",body:{fassung,zweck}});
+  if(!l.ok)throw new Error(l.fehler||"Kein Zugriff.");
+  const r=await fetch(PA_BASIS+l.url,{cache:"no-store",credentials:"omit"});
+  if(!r.ok)throw new Error("Die Datei konnte nicht geladen werden.");
+  return {daten:await r.arrayBuffer(),name:(()=>{const m=/filename\*=UTF-8''([^;]+)/i.exec(r.headers.get("Content-Disposition")||"");try{return m?decodeURIComponent(m[1]):"Dokument.pdf";}catch(e){return "Dokument.pdf";}})()};
+}
+async function paHerunterladen(id,fassung,knopf){
+  if(knopf)knopf.disabled=true;
+  try{
+    const f=await paDateiHolen(id,fassung,"download");
+    const blob=new Blob([f.daten],{type:"application/pdf"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=f.name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  }catch(e){alert(e.message);}
+  if(knopf)knopf.disabled=false;
+}
+let PA_SIG=null;
+function paSignatur(feld){
+  const c=feld.querySelector("canvas"), ctx=c.getContext("2d");
+  const s={leer:true,punkte:0};
+  const groesse=()=>{const r=c.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineWidth=2.4;ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#14306B";s.leer=true;s.punkte=0;};
+  groesse();
+  let zeichnet=false,lx=0,ly=0;
+  const pos=e=>{const r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
+  c.addEventListener("pointerdown",e=>{e.preventDefault();zeichnet=true;[lx,ly]=pos(e);try{c.setPointerCapture(e.pointerId);}catch(x){}ctx.beginPath();ctx.arc(lx,ly,1.1,0,Math.PI*2);ctx.fillStyle="#14306B";ctx.fill();});
+  c.addEventListener("pointermove",e=>{if(!zeichnet)return;e.preventDefault();const [x,y]=pos(e);ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(x,y);ctx.stroke();lx=x;ly=y;s.leer=false;s.punkte++;s.geaendert&&s.geaendert();});
+  const ende=()=>{zeichnet=false;};
+  c.addEventListener("pointerup",ende);c.addEventListener("pointercancel",ende);c.addEventListener("pointerleave",ende);
+  s.loeschen=()=>{ctx.clearRect(0,0,c.width,c.height);s.leer=true;s.punkte=0;s.geaendert&&s.geaendert();};
+  s.png=()=>{ // auf hoechstens 900 px Breite verkleinern
+    const f=Math.min(1,900/c.width),z=document.createElement("canvas");z.width=Math.round(c.width*f);z.height=Math.round(c.height*f);
+    z.getContext("2d").drawImage(c,0,0,z.width,z.height);return z.toDataURL("image/png");};
+  return s;
+}
+async function viewDokument(id){
+  const x=PA_LISTE&&[...PA_LISTE.offen,...PA_LISTE.archiv].find(d=>d.id===id);
+  if(!x){viewDokumente();return;}
+  try{history.pushState({fahrlehrer:1,view:"pa-dok"},"");}catch(e){}
+  const zurueck=`<div><a href="#" onclick="viewDokumente();return false" style="color:#C4561A;font-weight:700;text-decoration:none">‹ Alle Dokumente</a></div>`;
+  main().innerHTML=`${paBuero()?paBueroReiter():""}${zurueck}
+    <div><div class="eyebrow">${esc(x.art_text)}</div><h1 style="font-size:22px">${esc(x.titel)}</h1>
+      <div class="meta">vom ${esc(paZeit(x.erstellt_am))}${x.frist&&x.offen?` · Frist ${esc(paDatum(x.frist))}`:""}</div></div>
+    <div id="paSeiten" class="pa-seiten"><div class="meta" style="padding:24px 0;text-align:center">Dokument wird geladen …</div></div>
+    <div id="paEnde"></div>
+    <div id="paAktion"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn-ghost" style="flex:1" id="paDlOrig">${x.hat_unterschrieben?"⬇ Original":"⬇ Herunterladen"}</button>
+      ${x.hat_unterschrieben?`<button class="btn-ghost" style="flex:1" id="paDlUnt">⬇ Unterschriebene Fassung</button>`:""}</div>`;
+  document.getElementById("paDlOrig").onclick=e=>paHerunterladen(id,"original",e.target);
+  const du=document.getElementById("paDlUnt");if(du)du.onclick=e=>paHerunterladen(id,"unterschrieben",e.target);
+  let pdfjsLib;
+  try{
+    const [lib,f]=await Promise.all([paPdfjs(),paDateiHolen(id,"original","ansehen")]);
+    pdfjsLib=lib;
+    const doc=await pdfjsLib.getDocument({data:new Uint8Array(f.daten),isEvalSupported:false}).promise;
+    const box=document.getElementById("paSeiten");if(!box)return;
+    box.innerHTML="";
+    const breite=box.clientWidth||340, dpr=Math.min(window.devicePixelRatio||1,2);
+    for(let n=1;n<=doc.numPages;n++){
+      const p=await doc.getPage(n);
+      const v1=p.getViewport({scale:1}),sk=breite/v1.width*dpr,v=p.getViewport({scale:sk});
+      const c=document.createElement("canvas");c.width=Math.round(v.width);c.height=Math.round(v.height);c.setAttribute("aria-label","Seite "+n);
+      if(!document.getElementById("paSeiten"))return;
+      box.appendChild(c);
+      await p.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
+    }
+    const hinweis=document.createElement("div");hinweis.className="meta";hinweis.style.cssText="text-align:center;font-size:12px";hinweis.textContent="Ende des Dokuments · "+doc.numPages+" Seite"+(doc.numPages===1?"":"n");
+    box.appendChild(hinweis);
+  }catch(e){
+    const box=document.getElementById("paSeiten");
+    if(box)box.innerHTML=`<div class="card" style="border-left:5px solid #C0392B"><div style="font-weight:800">Das Dokument konnte nicht angezeigt werden</div><div style="font-size:13.5px">${esc(e.message||"")}</div></div>`;
+    return;
+  }
+  x.geoeffnet=true;
+  paAktion(x);
+}
+function paAmEnde(cb){
+  const ziel=document.getElementById("paEnde");if(!ziel)return;
+  let fertig=false;const los=()=>{if(fertig)return;fertig=true;cb();};
+  if("IntersectionObserver" in window){
+    const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();los();}});io.observe(ziel);
+  }else{
+    const pr=()=>{const r=ziel.getBoundingClientRect();if(r.top<=window.innerHeight){window.removeEventListener("scroll",pr);los();}};
+    window.addEventListener("scroll",pr,{passive:true});pr();
+  }
+}
+function paAktion(x){
+  const box=document.getElementById("paAktion");if(!box)return;
+  if(x.art==="lohn"&&!x.unterschrift){box.innerHTML=`<div class="meta" style="font-size:12.5px">Dein Abruf wurde festgehalten.</div>`;return;}
+  if(!x.offen){
+    box.innerHTML=`<div class="card" style="cursor:default;border-left:5px solid #2E9E5B"><div style="font-weight:800">✓ ${x.unterschrieben_am?"Unterschrieben am "+esc(paZeit(x.unterschrieben_am)):"Erhalten am "+esc(paZeit(x.erledigt_am))}</div></div>`;return;
+  }
+  if(!x.unterschrift){
+    box.innerHTML=`<div class="meta" id="paScrollHinweis" style="font-size:12.5px;margin-bottom:6px">Bitte bis zum Ende lesen.</div>
+      <button class="btn-primary" id="paErhalten" disabled>Erhalten</button><div class="fehler" id="paAktFehler"></div>`;
+    paAmEnde(()=>{const b=document.getElementById("paErhalten");if(b)b.disabled=false;const h=document.getElementById("paScrollHinweis");if(h)h.remove();});
+    document.getElementById("paErhalten").onclick=async e=>{
+      e.target.disabled=true;
+      const d=await paFetch("/api/pa-app/dokument/"+x.id+"/erhalten",{method:"POST",body:{}});
+      if(!d.ok){document.getElementById("paAktFehler").textContent=d.fehler;e.target.disabled=false;return;}
+      x.offen=false;x.erledigt_am=d.erledigt_am||"";PA_OFFEN=d.offen||0;paAktion(x);
+    };
+    return;
+  }
+  box.innerHTML=`<label class="pa-check aus" id="paCheckL"><input type="checkbox" id="paGelesen" disabled> <span>Ich habe das Dokument vollständig gelesen.<span class="meta" id="paScrollHinweis" style="display:block;font-weight:400;font-size:12.5px;margin-top:2px">Bitte zuerst bis zur letzten Seite scrollen.</span></span></label>
+    <div id="paSigBox" hidden>
+      <div class="pa-sig"><canvas></canvas><div class="linie"></div><div class="ph" id="paSigPh">Hier mit dem Finger unterschreiben</div></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn-ghost" style="flex:1" id="paSigWeg">Löschen</button></div>
+      <button class="btn-primary" id="paUnterschreiben" disabled>Verbindlich unterschreiben</button>
+      <div class="meta" style="font-size:12px;margin-top:6px">Mit dem Tippen unterschreibst du verbindlich. Gespeichert werden Zeitpunkt, Gerät und eine gekürzte IP-Adresse; das Original bleibt unverändert.</div>
+    </div><div class="fehler" id="paAktFehler"></div>`;
+  paAmEnde(()=>{const c=document.getElementById("paGelesen");if(c){c.disabled=false;document.getElementById("paCheckL").classList.remove("aus");}const h=document.getElementById("paScrollHinweis");if(h)h.remove();});
+  document.getElementById("paGelesen").onchange=async e=>{
+    const sb=document.getElementById("paSigBox"), err=document.getElementById("paAktFehler");err.textContent="";
+    if(!e.target.checked){sb.hidden=true;return;}
+    e.target.disabled=true;
+    const d=await paFetch("/api/pa-app/dokument/"+x.id+"/gelesen",{method:"POST",body:{}});
+    e.target.disabled=false;
+    if(!d.ok){e.target.checked=false;err.textContent=d.fehler;return;}
+    sb.hidden=false;
+    if(!PA_SIG){PA_SIG=paSignatur(sb.querySelector(".pa-sig"));}
+    const knopf=document.getElementById("paUnterschreiben");
+    PA_SIG.geaendert=()=>{knopf.disabled=PA_SIG.leer||PA_SIG.punkte<8;document.getElementById("paSigPh").style.display=PA_SIG.leer?"":"none";};
+    document.getElementById("paSigWeg").onclick=()=>PA_SIG.loeschen();
+    knopf.onclick=async()=>{
+      if(PA_SIG.leer||PA_SIG.punkte<8){err.textContent="Bitte unterschreiben.";return;}
+      knopf.disabled=true;knopf.textContent="Wird gespeichert …";err.textContent="";
+      const r=await paFetch("/api/pa-app/dokument/"+x.id+"/unterschreiben",{method:"POST",body:{png:PA_SIG.png()}});
+      knopf.textContent="Verbindlich unterschreiben";
+      if(!r.ok){err.textContent=r.fehler;knopf.disabled=false;return;}
+      PA_SIG=null;PA_OFFEN=r.offen||0;x.offen=false;x.unterschrieben_am=r.unterschrieben_am;x.hat_unterschrieben=true;
+      box.innerHTML=`<div class="card" style="cursor:default;border-left:5px solid #2E9E5B"><div style="font-weight:800">✓ Unterschrieben am ${esc(paZeit(r.unterschrieben_am))}</div>
+        <div class="meta" style="font-size:12.5px;margin-top:4px">Die unterschriebene Fassung mit Prüfprotokoll liegt in deinem Archiv.</div>
+        <button class="btn-ghost" id="paDlNeu" style="margin-top:8px">⬇ Unterschriebene Fassung herunterladen</button></div>`;
+      document.getElementById("paDlNeu").onclick=e2=>paHerunterladen(x.id,"unterschrieben",e2.target);
+      const dlo=document.getElementById("paDlOrig");if(dlo)dlo.textContent="⬇ Original";
+    };
+  };
+  PA_SIG=null;
+}
+// ================= Ende Personalakte =================
 sitzungWiederherstellen().then(ok=>{if(!ok)init();});
 </script><script>
 /* Fahrlehrer-App: Web-Push (Benachrichtigungen). Nutzt die Kürzel+PIN-Anmeldung (Globale FL/PIN). */

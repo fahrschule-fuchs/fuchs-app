@@ -64,12 +64,17 @@ for (const app of cfg.apps) {
   html = ohneManifest;
 
   /* --- 3. Boot-Skript als allererstes Skript einhängen ------------ */
+  // 1.18: Android-Push (FCM) nur mit Schalter - in build.config.json oder per
+  // FUCHS_ANDROID_PUSH=1 (Codemagic, sobald google-services.json hinterlegt ist).
+  const androidPush = process.env.FUCHS_ANDROID_PUSH === '1' || app.androidPush === true;
   const konfig = {
     origin: cfg.server.origin,
     apiBasis: app.apiBasis,
     pushEndpunkt: app.pushEndpunkt,
-    app: app.id
+    app: app.id,
+    androidPush
   };
+  log('  · Android-Push (FCM): ' + (androidPush ? 'AN' : 'aus (Firebase fehlt noch)'));
   const einhaengen =
     `<script>window.FUCHS_CFG=${JSON.stringify(konfig)};</script>\n` +
     `<script src="fuchs-native.js"></script>\n`;
