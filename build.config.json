@@ -14,6 +14,8 @@
       "quelldatei": "index.html",
       "apiBasis": "https://app.fahrsyn.de/app/",
       "pushEndpunkt": "push/native",
+      "androidPush": false,
+      "_androidPush_hinweis": "1.18: Android-Push (FCM) erst einschalten, wenn Firebase eingerichtet ist (google-services.json). Codemagic setzt FUCHS_ANDROID_PUSH=1 automatisch, sobald die Variable GOOGLE_SERVICES_JSON hinterlegt ist. Ohne Firebase wuerde register() die Android-App abstuerzen lassen.",
       "loginErkennung": [
         "login",
         "login-nummer"
@@ -32,9 +34,9 @@
       ],
       "ersetzungen": [
         {
-          "_zweck": "Push-Erkennung (Build 1.9): in der nativen App gibt es keinen Service Worker und kein PushManager. Ohne diese Regel haelt die App sich faelschlich fuer eine Webseite. Nur iOS (APNs) - unter Android fehlt Firebase, register() wuerde die App abstuerzen lassen.",
+          "_zweck": "Push-Erkennung (Build 1.9): in der nativen App gibt es keinen Service Worker und kein PushManager. Ohne diese Regel haelt die App sich faelschlich fuer eine Webseite. Nur iOS (APNs) - unter Android fehlt Firebase, register() wuerde die App abstuerzen lassen. 1.18: Entscheidung liegt in shared/fuchs-native.js (FuchsNative.pushNativ) - iOS immer, Android nur mit Schalter androidPush (Firebase eingerichtet).",
           "suchenRegex": "var support = \\('serviceWorker' in navigator\\) && \\('PushManager' in window\\) && \\('Notification' in window\\);",
-          "ersetzen": "var support = (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ? (window.Capacitor.getPlatform() === 'ios') : (('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window));",
+          "ersetzen": "var support = (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ? !!(window.FuchsNative && window.FuchsNative.pushNativ) : (('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window));",
           "pflicht": true
         },
         {
@@ -77,6 +79,8 @@
       "quelldatei": "fahrlehrer_bereich.html",
       "apiBasis": "https://app.fahrsyn.de/app/fl/",
       "pushEndpunkt": "/app/fl/push/native",
+      "androidPush": false,
+      "_androidPush_hinweis": "1.18: Android-Push (FCM) erst einschalten, wenn Firebase eingerichtet ist (google-services.json). Codemagic setzt FUCHS_ANDROID_PUSH=1 automatisch, sobald die Variable GOOGLE_SERVICES_JSON hinterlegt ist. Ohne Firebase wuerde register() die Android-App abstuerzen lassen.",
       "loginErkennung": [
         "ausbildung/fahrlehrer-login"
       ],
@@ -94,9 +98,9 @@
       ],
       "ersetzungen": [
         {
-          "_zweck": "Benachrichtigungen in der Store-App (Build 1.9): nur iOS (APNs). Android braucht dafuer Firebase (google-services.json). Das fehlt, deshalb stuerzte die App beim Antippen von 'Benachrichtigungen aktivieren' ab - unter Android bleibt support = false.",
+          "_zweck": "Benachrichtigungen in der Store-App (Build 1.9): nur iOS (APNs). Android braucht dafuer Firebase (google-services.json). Das fehlt, deshalb stuerzte die App beim Antippen von 'Benachrichtigungen aktivieren' ab - unter Android bleibt support = false. 1.18: Entscheidung liegt in shared/fuchs-native.js (FuchsNative.pushNativ) - iOS immer, Android nur mit Schalter androidPush (Firebase eingerichtet).",
           "suchenRegex": "var support = \\('serviceWorker' in navigator\\) && \\('PushManager' in window\\) && \\('Notification' in window\\);",
-          "ersetzen": "var support = (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ? (window.Capacitor.getPlatform() === 'ios') : (('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window));",
+          "ersetzen": "var support = (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ? !!(window.FuchsNative && window.FuchsNative.pushNativ) : (('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window));",
           "pflicht": true
         },
         {
@@ -117,8 +121,37 @@
           "suchen": "</style>",
           "ersetzen": ".row{display:flex;gap:10px;align-items:flex-end}.row>*{flex:1}\n</style>",
           "pflicht": false
+        },
+        {
+          "_zweck": "Dokumente (1.18): Der persoenliche Dokumente-Schluessel liegt in der Store-App in Keychain/Keystore statt in localStorage. Erst lesen (shared/fuchs-native.js, FuchsNative.speicherBereit), dann wie bisher starten.",
+          "suchen": "// ================= Ende Personalakte =================\nsitzungWiederherstellen().then(ok=>{if(!ok)init();});",
+          "ersetzen": "// ================= Ende Personalakte =================\n(window.FuchsNative&&window.FuchsNative.speicherBereit?window.FuchsNative.speicherBereit():Promise.resolve()).then(function(){try{PA=paLesen();}catch(e){}sitzungWiederherstellen().then(ok=>{if(!ok)init();});});   // Store-App 1.18: Dokumente-Schluessel aus Keychain/Keystore",
+          "pflicht": true
         }
-      ]
+      ],
+      "marken": {
+        "_hinweis": "Muss im gebauten www/index.html stehen (scripts/pruefe.mjs, codemagic 'Nachsehen'). Fehlt eine Marke, ist quellen/fahrlehrer_bereich.html aelter als der Server.",
+        "Termin-Menue": "terminMenue",
+        "Kontostand beim Unterschreiben (1.15)": "function kontoZeile",
+        "Simulator in der Akte (1.17)": "function akteSimulatorHtml",
+        "Platz fuer den Update-Hinweis (1.17)": "id=\"fuchsUpdateHinweis\"",
+        "Theorie-Themen fehlt/doppelt (1.18)": "function themenLueckeHtml(",
+        "Karte Dokumente (1.18)": "function paKarteHtml()",
+        "Dokumente-Liste Offen/Archiv (1.18)": "async function viewDokumente()",
+        "Dokument ansehen und unterschreiben (1.18)": "async function viewDokument(id)",
+        "Unterschrift mit dem Finger (1.18)": "function paSignatur(feld)",
+        "Buero-Anmeldung (1.18)": "Büro? Hier mit dem Manager-Zugang anmelden",
+        "Dokumente beim Manager (1.18)": "/api/pa-app/",
+        "Start wartet auf Keychain/Keystore (1.18)": "window.FuchsNative.speicherBereit()"
+      },
+      "markenNative": {
+        "_hinweis": "Muss in www/fuchs-native.js stehen (1.18).",
+        "App-Version (1.17)": "X-App-Version",
+        "Face ID / Geraete-PIN fuer Dokumente (1.18)": "BiometricAuthNative",
+        "Schluessel in Keychain/Keystore (1.18)": "SecureStorage",
+        "Sperre nach 5 Min. im Hintergrund (1.18)": "DOK_SPERRE_MS",
+        "Herunterladen ueber den Systembrowser (1.18)": "window.paHerunterladen"
+      }
     }
   ]
 }

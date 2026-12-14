@@ -18,7 +18,10 @@ const ok = (s) => console.log('  ✓ ' + s);
 const nok = (s) => { console.log('  ✗ ' + s); fehler++; };
 const hm = (s) => { console.log('  ~ ' + s); warnungen++; };
 
+const nurApp = process.argv[2];
+
 for (const app of cfg.apps) {
+  if (nurApp && app.id !== nurApp) continue;
   console.log(`\n── ${app.anzeigename}`);
   const www = join(WURZEL, 'apps', app.id, 'www');
 
@@ -27,13 +30,28 @@ for (const app of cfg.apps) {
 
   // Boot-Skript vorhanden und an erster Stelle?
   const posBoot = html.indexOf('fuchs-native.js');
-  const posErstesSkript = html.search(/<script(?![^>]*fuchs-native)/i);
+  // 1.18: Das Konfig-Skript (window.FUCHS_CFG) gehoert zum Boot und zaehlt nicht als App-Code.
+  const posErstesSkript = html.search(/<script(?![^>]*fuchs-native)[^>]*>(?!window\.FUCHS_CFG=)/i);
   if (posBoot === -1) nok('Boot-Skript nicht eingehängt');
   else if (posErstesSkript !== -1 && posErstesSkript < posBoot - 200) nok('Boot-Skript steht nicht vor dem App-Code');
   else ok('Boot-Skript an erster Stelle');
 
   if (!existsSync(join(www, 'fuchs-native.js'))) nok('fuchs-native.js fehlt im Bundle');
   else ok('fuchs-native.js im Bundle');
+
+  // Paket-Marken (1.18): steckt wirklich die aktuelle Oberflaeche drin?
+  // Am 24.08. ging eine Fassung in den Store, deren Quelle aelter war als der Server.
+  const markenPruefen = (liste, text, wo) => {
+    const eintraege = Object.entries(liste || {}).filter(([k]) => !k.startsWith('_'));
+    if (!eintraege.length) return;
+    const fehlt = eintraege.filter(([, m]) => !text.includes(m)).map(([k]) => k);
+    if (fehlt.length) nok(`Marken fehlen in ${wo}: ${fehlt.join(', ')} — Quelle älter als der Server?`);
+    else ok(`alle ${eintraege.length} Marken in ${wo}`);
+  };
+  markenPruefen(app.marken, html, 'index.html');
+  if (existsSync(join(www, 'fuchs-native.js'))) markenPruefen(app.markenNative, readFileSync(join(www, 'fuchs-native.js'), 'utf8'), 'fuchs-native.js');
+  const cfgZeile = /window\.FUCHS_CFG=(\{[^<]*\});/.exec(html);
+  if (cfgZeile) console.log('  · Android-Push (FCM): ' + (JSON.parse(cfgZeile[1]).androidPush ? 'AN' : 'aus'));
 
   // Verweise auf den Server, die lokal nicht auflösbar sind
   const bilder = [...html.matchAll(/(?:src|href)=["'](\/app\/[^"']+)["']/gi)].map(m => m[1]);

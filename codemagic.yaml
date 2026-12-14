@@ -15,7 +15,7 @@ workflows:
         # Update hochzaehlen - Apple nimmt keine zweite Fassung mit derselben
         # Nummer an. Aendern laesst sich das hier oder in der
         # Codemagic-Oberflaeche unter "Environment variables".
-        APP_VERSION: "1.17"
+        APP_VERSION: "1.18"
         IOS_DIR: "apps/schueler/ios/App"
         XCODE_PROJECT: "apps/schueler/ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
@@ -51,7 +51,7 @@ workflows:
               "Einladungs-Link vom Vertrag": "einladung/einloesen",
               "Drucken in der App aus (1.8)": 'FuchsNative.istApp) ? `<button class="lb-knopf" id="lbDruckKnopf"',
               "Zurueck-Haken (1.8)": "window.fuchsZurueck",
-              "Push nur iOS (1.9)": "window.Capacitor.getPlatform() === 'ios') : (('serviceWorker' in navigator)",
+              "Push nativ: iOS, Android nur mit Firebase (1.18)": "window.FuchsNative.pushNativ) : (('serviceWorker' in navigator)",
               "Android ohne Push-Knopf (1.9)": "Store-App Android (Build 1.9)",
               "Theorie-Themen (1.11)": "renderTheorieThemen",
               "Kurspaket auf der Startseite (1.12)": "sdPaketHTML",
@@ -263,7 +263,7 @@ workflows:
         - google_credentials
       vars:
         VERSION_OFFSET: 100
-        VERSION_NAME: "1.17"
+        VERSION_NAME: "1.18"
       node: 22
       java: 21
 
@@ -282,6 +282,10 @@ workflows:
     scripts:
       - name: Web-Bundle bauen und pruefen
         script: |
+          # 1.18: Android-Push (FCM) nur, wenn Firebase hinterlegt ist: Variable
+          # GOOGLE_SERVICES_JSON (google-services.json, base64) in der Gruppe
+          # google_credentials. Ohne sie bleibt Push unter Android aus wie bisher.
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then export FUCHS_ANDROID_PUSH=1; fi
           node scripts/build-www.mjs schueler
           # pruefe.mjs sieht sich IMMER beide Apps an und bricht ab, wenn
           # eine kein www/ hat. Deshalb wird das Fahrlehrer-Bundle hier
@@ -303,7 +307,7 @@ workflows:
               "Einladungs-Link vom Vertrag": "einladung/einloesen",
               "Drucken in der App aus (1.8)": 'FuchsNative.istApp) ? `<button class="lb-knopf" id="lbDruckKnopf"',
               "Zurueck-Haken (1.8)": "window.fuchsZurueck",
-              "Push nur iOS (1.9)": "window.Capacitor.getPlatform() === 'ios') : (('serviceWorker' in navigator)",
+              "Push nativ: iOS, Android nur mit Firebase (1.18)": "window.FuchsNative.pushNativ) : (('serviceWorker' in navigator)",
               "Android ohne Push-Knopf (1.9)": "Store-App Android (Build 1.9)",
               "Theorie-Themen (1.11)": "renderTheorieThemen",
               "Kurspaket auf der Startseite (1.12)": "sdPaketHTML",
@@ -344,6 +348,17 @@ workflows:
           npm install --no-audit --no-fund
           [ -d android ] || npx cap add android
           npx cap sync android
+          # 1.18: Firebase fuer Android-Push - nur wenn hinterlegt
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 --decode > android/app/google-services.json
+            python3 -c "import json,sys; d=json.load(open('android/app/google-services.json')); ids=[c['client_info']['android_client_info']['package_name'] for c in d.get('client',[])]; print('Firebase-Apps:', ids); sys.exit(0 if 'de.fahrsyn.fuchs' in ids else 'ABBRUCH: google-services.json ohne de.fahrsyn.fuchs')"
+          else
+            echo "Android-Push bleibt aus: GOOGLE_SERVICES_JSON ist nicht hinterlegt"
+          fi
+          # 1.18: 16-KB-Seitengroesse - das Android Gradle Plugin richtet erst ab 8.5.1 aus
+          AGP=$(grep -o "com.android.tools.build:gradle:[0-9.]*" android/build.gradle | head -1 | cut -d: -f3)
+          echo "Android Gradle Plugin: $AGP"
+          python3 -c "import sys; v=tuple(int(x) for x in '$AGP'.split('.')); sys.exit(0 if v >= (8,5,1) else 'ABBRUCH: Android Gradle Plugin $AGP ist aelter als 8.5.1 (16 KB)')"
 
       - name: App-Symbol und Startbild erzeugen
         script: |
@@ -440,7 +455,7 @@ workflows:
                     "code-anfordern", "einladung/einloesen",
                     'FuchsNative.istApp) ? `<button class="lb-knopf" id="lbDruckKnopf"',
                     "window.fuchsZurueck",
-                    "window.Capacitor.getPlatform() === 'ios') : (('serviceWorker' in navigator)",
+                    "window.FuchsNative.pushNativ) : (('serviceWorker' in navigator)",
                     "Store-App Android (Build 1.9)", "renderTheorieThemen",
                     "sdPaketHTML", "kVerwaltungHTML", "schuld.offen_cent",
                     "Der Betrag bleibt als Guthaben auf deinem Fahrschulkonto.",
@@ -479,6 +494,32 @@ workflows:
               raise SystemExit("ABBRUCH - das Paket ist nicht signiert")
           print("Signiert mit:", sig[0])
 
+          # 5. 16-KB-Seitengroesse (1.18, Hinweis Play Console): jede native
+          #    64-Bit-Bibliothek muss mit mindestens 16 KB ausgerichtet sein.
+          import struct
+          libs = [n for n in z.namelist() if n.endswith(".so") and ("/arm64-v8a/" in n or "/x86_64/" in n)]
+          schlecht = []
+          for n in libs:
+              b = z.read(n)
+              if b[:4] != b"\x7fELF" or b[4] != 2:
+                  schlecht.append(n + " (kein 64-Bit-ELF)")
+                  continue
+              e = "<" if b[5] == 1 else ">"
+              phoff, = struct.unpack_from(e + "Q", b, 0x20)
+              phentsize, phnum = struct.unpack_from(e + "HH", b, 0x36)
+              for k in range(phnum):
+                  o = phoff + k * phentsize
+                  if struct.unpack_from(e + "I", b, o)[0] != 1:   # nur PT_LOAD
+                      continue
+                  ausr, = struct.unpack_from(e + "Q", b, o + 0x30)
+                  if ausr < 16384:
+                      schlecht.append("%s (Ausrichtung %d)" % (n, ausr))
+                      break
+          print("Native 64-Bit-Bibliotheken im Paket:", len(libs))
+          if schlecht:
+              raise SystemExit("ABBRUCH - nicht 16-KB-tauglich: " + ", ".join(schlecht))
+          print("16-KB-Seitengroesse: in Ordnung")
+
           print("Alles in Ordnung.")
           PRUEF
 
@@ -516,7 +557,7 @@ workflows:
         - google_credentials
       vars:
         VERSION_OFFSET: 20
-        VERSION_NAME: "1.17"
+        VERSION_NAME: "1.18"
       node: 22
       java: 21
 
@@ -535,6 +576,10 @@ workflows:
     scripts:
       - name: Web-Bundle bauen und pruefen
         script: |
+          # 1.18: Android-Push (FCM) nur, wenn Firebase hinterlegt ist: Variable
+          # GOOGLE_SERVICES_JSON (google-services.json, base64) in der Gruppe
+          # google_credentials. Ohne sie bleibt Push unter Android aus wie bisher.
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then export FUCHS_ANDROID_PUSH=1; fi
           node scripts/build-www.mjs fahrlehrer
           node scripts/pruefe.mjs fahrlehrer
 
@@ -544,6 +589,17 @@ workflows:
           npm install --no-audit --no-fund
           [ -d android ] || npx cap add android
           npx cap sync android
+          # 1.18: Firebase fuer Android-Push - nur wenn hinterlegt
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 --decode > android/app/google-services.json
+            python3 -c "import json,sys; d=json.load(open('android/app/google-services.json')); ids=[c['client_info']['android_client_info']['package_name'] for c in d.get('client',[])]; print('Firebase-Apps:', ids); sys.exit(0 if 'de.fahrsyn.fuchs.fahrlehrer' in ids else 'ABBRUCH: google-services.json ohne de.fahrsyn.fuchs.fahrlehrer')"
+          else
+            echo "Android-Push bleibt aus: GOOGLE_SERVICES_JSON ist nicht hinterlegt"
+          fi
+          # 1.18: 16-KB-Seitengroesse - das Android Gradle Plugin richtet erst ab 8.5.1 aus
+          AGP=$(grep -o "com.android.tools.build:gradle:[0-9.]*" android/build.gradle | head -1 | cut -d: -f3)
+          echo "Android Gradle Plugin: $AGP"
+          python3 -c "import sys; v=tuple(int(x) for x in '$AGP'.split('.')); sys.exit(0 if v >= (8,5,1) else 'ABBRUCH: Android Gradle Plugin $AGP ist aelter als 8.5.1 (16 KB)')"
 
       - name: App-Symbol und Startbild erzeugen
         script: |
@@ -600,7 +656,7 @@ workflows:
           # 1. Steckt die neue Oberflaeche wirklich drin?
           h = z.read("base/assets/public/index.html").decode("utf-8", "ignore")
           fehlt = [w for w in ("terminMenue", "kontaktKarteHTML", "wknopf",
-                              "window.Capacitor.getPlatform() === 'ios') : (('serviceWorker' in navigator)",
+                              "window.FuchsNative.pushNativ) : (('serviceWorker' in navigator)",
                               "pFzVorbelegen", "akteAdresseHtml", "zusatzGewaehlt",
                               "nachweisHinweis", "schuldHinweis",
                               # FL 1.15 (18.11.2026): Sonnenuntergang, Notizen, Kontostand-Zeile
@@ -609,7 +665,21 @@ workflows:
                               # FL 1.17 (26.11.2026): Simulator-Uebungen und Paket-Einheiten in der Akte
                               "function akteSimulatorHtml", "function akteSimPaketHtml",
                               # FL 1.17 (26.11.2026): Platz fuer den Update-Hinweis
-                              'id="fuchsUpdateHinweis"') if w not in h]
+                              'id="fuchsUpdateHinweis"',
+                              # FL 1.18 (14.12.2026): Theorie-Themen, Karte Dokumente, Buero-Anmeldung
+                              "function themenLueckeHtml(", "function paKarteHtml()",
+                              "async function viewDokumente()", "async function viewDokument(id)",
+                              "function paSignatur(feld)", "/api/pa-app/",
+                              "Büro? Hier mit dem Manager-Zugang anmelden",
+                              "window.FuchsNative.speicherBereit()") if w not in h]
+          # FL 1.18: Face ID/PIN, Keychain/Keystore, Herunterladen im Systembrowser
+          n = z.read("base/assets/public/fuchs-native.js").decode("utf-8", "ignore")
+          fehlt += [w for w in ("X-App-Version", "BiometricAuthNative", "SecureStorage",
+                                "DOK_SPERRE_MS", "window.paHerunterladen") if w not in n]
+          plug = z.read("base/assets/capacitor.plugins.json").decode("utf-8", "ignore")
+          fehlt += [w for w in ("@aparajita/capacitor-biometric-auth", "@aparajita/capacitor-secure-storage") if w not in plug]
+          if b"USE_BIOMETRIC" not in z.read("base/manifest/AndroidManifest.xml"):
+              fehlt.append("Berechtigung USE_BIOMETRIC")
           print("Oberflaeche im Paket:", len(h), "Zeichen")
           if fehlt:
               raise SystemExit("ABBRUCH - fehlt im Paket: " + ", ".join(fehlt))
@@ -639,6 +709,32 @@ workflows:
           if not sig:
               raise SystemExit("ABBRUCH - das Paket ist nicht signiert")
           print("Signiert mit:", sig[0])
+
+          # 5. 16-KB-Seitengroesse (1.18, Hinweis Play Console): jede native
+          #    64-Bit-Bibliothek muss mit mindestens 16 KB ausgerichtet sein.
+          import struct
+          libs = [n for n in z.namelist() if n.endswith(".so") and ("/arm64-v8a/" in n or "/x86_64/" in n)]
+          schlecht = []
+          for n in libs:
+              b = z.read(n)
+              if b[:4] != b"\x7fELF" or b[4] != 2:
+                  schlecht.append(n + " (kein 64-Bit-ELF)")
+                  continue
+              e = "<" if b[5] == 1 else ">"
+              phoff, = struct.unpack_from(e + "Q", b, 0x20)
+              phentsize, phnum = struct.unpack_from(e + "HH", b, 0x36)
+              for k in range(phnum):
+                  o = phoff + k * phentsize
+                  if struct.unpack_from(e + "I", b, o)[0] != 1:   # nur PT_LOAD
+                      continue
+                  ausr, = struct.unpack_from(e + "Q", b, o + 0x30)
+                  if ausr < 16384:
+                      schlecht.append("%s (Ausrichtung %d)" % (n, ausr))
+                      break
+          print("Native 64-Bit-Bibliotheken im Paket:", len(libs))
+          if schlecht:
+              raise SystemExit("ABBRUCH - nicht 16-KB-tauglich: " + ", ".join(schlecht))
+          print("16-KB-Seitengroesse: in Ordnung")
 
           print("Alles in Ordnung.")
           PRUEF
@@ -678,7 +774,7 @@ workflows:
         XCODE_PROJECT: "apps/fahrlehrer/ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
         INFO_PLIST: "apps/fahrlehrer/ios/App/App/Info.plist"
-        VERSION_NAME: "1.17"
+        VERSION_NAME: "1.18"
       node: 22
       xcode: latest
 
@@ -733,8 +829,10 @@ workflows:
           /usr/libexec/PlistBuddy -c 'Add :NSCameraUsageDescription string "Die App verwendet die Kamera, damit du Nachweise und Unterlagen zur Fahrausbildung fotografieren kannst."' "$INFO_PLIST" || true
           /usr/libexec/PlistBuddy -c 'Add :NSPhotoLibraryUsageDescription string "Die App greift auf deine Fotos zu, damit du Unterlagen zur Fahrausbildung auswaehlen und hochladen kannst."' "$INFO_PLIST" || true
           /usr/libexec/PlistBuddy -c 'Add :NSPhotoLibraryAddUsageDescription string "Die App kann Bilder in deiner Fotomediathek speichern."' "$INFO_PLIST" || true
+          # 1.18: Face ID schuetzt die Karte "Dokumente". Ohne diese Angabe verweigert iOS Face ID.
+          /usr/libexec/PlistBuddy -c 'Add :NSFaceIDUsageDescription string "Mit Face ID schuetzt die App deine persoenlichen Dokumente vor fremden Blicken."' "$INFO_PLIST" || true
           echo "--- Zweckangaben im Info.plist ---"
-          for K in NSCameraUsageDescription NSPhotoLibraryUsageDescription NSPhotoLibraryAddUsageDescription; do
+          for K in NSCameraUsageDescription NSPhotoLibraryUsageDescription NSPhotoLibraryAddUsageDescription NSFaceIDUsageDescription; do
             /usr/libexec/PlistBuddy -c "Print :$K" "$INFO_PLIST" \
               || { echo "ABBRUCH: $K fehlt - Apple wuerde den Build nach dem Hochladen abweisen"; exit 1; }
           done
@@ -892,7 +990,7 @@ workflows:
               raise SystemExit("ABBRUCH - keine Oberflaeche in der App")
           h = z.read(treffer[0]).decode("utf-8", "ignore")
           fehlt = [w for w in ("terminMenue", "kontaktKarteHTML", "wknopf",
-                              "window.Capacitor.getPlatform() === 'ios') : (('serviceWorker' in navigator)",
+                              "window.FuchsNative.pushNativ) : (('serviceWorker' in navigator)",
                               "pFzVorbelegen", "akteAdresseHtml", "zusatzGewaehlt",
                               "nachweisHinweis", "schuldHinweis",
                               # FL 1.15 (18.11.2026): Sonnenuntergang, Notizen, Kontostand-Zeile
@@ -901,7 +999,24 @@ workflows:
                               # FL 1.17 (26.11.2026): Simulator-Uebungen und Paket-Einheiten in der Akte
                               "function akteSimulatorHtml", "function akteSimPaketHtml",
                               # FL 1.17 (26.11.2026): Platz fuer den Update-Hinweis
-                              'id="fuchsUpdateHinweis"') if w not in h]
+                              'id="fuchsUpdateHinweis"',
+                              # FL 1.18 (14.12.2026): Theorie-Themen, Karte Dokumente, Buero-Anmeldung
+                              "function themenLueckeHtml(", "function paKarteHtml()",
+                              "async function viewDokumente()", "async function viewDokument(id)",
+                              "function paSignatur(feld)", "/api/pa-app/",
+                              "Büro? Hier mit dem Manager-Zugang anmelden",
+                              "window.FuchsNative.speicherBereit()") if w not in h]
+          # FL 1.18: Face ID/PIN, Keychain, Herunterladen im Systembrowser
+          ordner = treffer[0][:-len("index.html")]
+          n = z.read(ordner + "fuchs-native.js").decode("utf-8", "ignore")
+          fehlt += [w for w in ("X-App-Version", "BiometricAuthNative", "SecureStorage",
+                                "DOK_SPERRE_MS", "window.paHerunterladen") if w not in n]
+          konf = [k for k in z.namelist() if k.endswith(".app/capacitor.config.json")]
+          klassen = z.read(konf[0]).decode("utf-8", "ignore") if konf else ""
+          fehlt += [w for w in ("BiometricAuthNative", "SecureStorage") if w not in klassen]
+          plist = [k for k in z.namelist() if k.endswith(".app/Info.plist")]
+          if not plist or b"NSFaceIDUsageDescription" not in z.read(plist[0]):
+              fehlt.append("NSFaceIDUsageDescription")
           print("Oberflaeche in der App:", len(h), "Zeichen")
           if fehlt:
               raise SystemExit("ABBRUCH - fehlt in der App: " + ", ".join(fehlt))
