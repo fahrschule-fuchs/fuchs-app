@@ -55,9 +55,10 @@ for (const app of cfg.apps) {
     const eintraege = Object.entries(liste || {}).filter(([k]) => !k.startsWith('_'));
     if (!eintraege.length) return;
     const drin = eintraege.filter(([, m]) => text.includes(m)).map(([k]) => k);
-    if (drin.length) nok(`Ausgebautes steckt noch in ${wo}: ${drin.join(', ')} — alte fuchs-native.js?`);
+    if (drin.length) nok(`Ausgebautes steckt noch in ${wo}: ${drin.join(', ')} — alte Quelle?`);
     else ok(`nichts Ausgebautes in ${wo} (${eintraege.length} geprüft)`);
   };
+  verbotenPruefen(app.markenVerboten, html, 'index.html');   // 1.20
   if (existsSync(join(www, 'fuchs-native.js'))) verbotenPruefen(app.markenNativeVerboten, readFileSync(join(www, 'fuchs-native.js'), 'utf8'), 'fuchs-native.js');
   const cfgZeile = /window\.FUCHS_CFG=(\{[^<]*\});/.exec(html);
   if (cfgZeile) console.log('  · Android-Push (FCM): ' + (JSON.parse(cfgZeile[1]).androidPush ? 'AN' : 'aus'));

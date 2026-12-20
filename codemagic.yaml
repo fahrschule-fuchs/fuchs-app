@@ -15,7 +15,7 @@ workflows:
         # Update hochzaehlen - Apple nimmt keine zweite Fassung mit derselben
         # Nummer an. Aendern laesst sich das hier oder in der
         # Codemagic-Oberflaeche unter "Environment variables".
-        APP_VERSION: "1.19"
+        APP_VERSION: "1.20"
         IOS_DIR: "apps/schueler/ios/App"
         XCODE_PROJECT: "apps/schueler/ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
@@ -78,8 +78,16 @@ workflows:
               "Theorie-Lektionen: Frage unter dem Video (1.19)": "function lkBlockZeigen(",
               "Theorie-Lektionen: Abschlusstest (1.19)": "async function lkTestStarten(",
               "Theorie-Lektionen: absolute Adresse in der App (1.19)": "const LK_BASIS = ",
+              # 1.20 (20.12.2026): Reiter "Lernen" zeigt die Theorie-Lektionen, Startseite den Lektionsstand
+              "Lernen = Theorie-Lektionen (1.20)": "function lkListeHTML(",
+              "Ruecksprung in den Reiter Lernen (1.20)": "function lkZurListe()",
+              "Lektionsstand auf der Startseite (1.20)": "function sdLektionenHTML(",
+              "Zwei Lern-Kacheln: Theorie-Lektionen + Pruefungsfragen (1.20)": 'amtliche Fragen", "renderLernbereich()',
           }
           fehlt = [name for name, marke in noetig.items() if marke not in s]
+          # 1.20: Die alte Rueckfall-Liste der Kurzvideos darf nicht mehr im Paket stecken
+          if "Theorievideo_01_Persoenliche-Voraussetzungen_Pilot.mp4" in s:
+              fehlt.append("ausgebaut, aber noch drin: alte Videoliste (1.20)")
           # 26.11.2026: Die Huelle schickt die App-Version mit (Update-Hinweis 1.17)
           if "X-App-Version" not in io.open("apps/schueler/www/fuchs-native.js", encoding="utf-8").read():
               fehlt.append("App-Version in fuchs-native.js (1.17)")
@@ -269,7 +277,7 @@ workflows:
         - google_credentials
       vars:
         VERSION_OFFSET: 100
-        VERSION_NAME: "1.19"
+        VERSION_NAME: "1.20"
       node: 22
       java: 21
 
@@ -340,8 +348,16 @@ workflows:
               "Theorie-Lektionen: Frage unter dem Video (1.19)": "function lkBlockZeigen(",
               "Theorie-Lektionen: Abschlusstest (1.19)": "async function lkTestStarten(",
               "Theorie-Lektionen: absolute Adresse in der App (1.19)": "const LK_BASIS = ",
+              # 1.20 (20.12.2026): Reiter "Lernen" zeigt die Theorie-Lektionen, Startseite den Lektionsstand
+              "Lernen = Theorie-Lektionen (1.20)": "function lkListeHTML(",
+              "Ruecksprung in den Reiter Lernen (1.20)": "function lkZurListe()",
+              "Lektionsstand auf der Startseite (1.20)": "function sdLektionenHTML(",
+              "Zwei Lern-Kacheln: Theorie-Lektionen + Pruefungsfragen (1.20)": 'amtliche Fragen", "renderLernbereich()',
           }
           fehlt = [name for name, marke in noetig.items() if marke not in s]
+          # 1.20: Die alte Rueckfall-Liste der Kurzvideos darf nicht mehr im Paket stecken
+          if "Theorievideo_01_Persoenliche-Voraussetzungen_Pilot.mp4" in s:
+              fehlt.append("ausgebaut, aber noch drin: alte Videoliste (1.20)")
           # 26.11.2026: Die Huelle schickt die App-Version mit (Update-Hinweis 1.17)
           if "X-App-Version" not in io.open("apps/schueler/www/fuchs-native.js", encoding="utf-8").read():
               fehlt.append("App-Version in fuchs-native.js (1.17)")
@@ -474,8 +490,13 @@ workflows:
                     'id="fuchsUpdateHinweis"',
                     # 1.19: Theorie-Lektionen
                     "async function renderLektionen()", "async function renderLektion(",
-                    "function lkBlockZeigen(", "async function lkTestStarten(", "const LK_BASIS = ")
+                    "function lkBlockZeigen(", "async function lkTestStarten(", "const LK_BASIS = ",
+                    # 1.20: Reiter "Lernen" = Theorie-Lektionen, Lektionsstand auf der Startseite
+                    "function lkListeHTML(", "function lkZurListe()", "function sdLektionenHTML(",
+                    'amtliche Fragen", "renderLernbereich()')
           fehlt = [w for w in noetig if w not in h]
+          if "Theorievideo_01_Persoenliche-Voraussetzungen_Pilot.mp4" in h:
+              fehlt.append("ausgebaut, aber noch drin: alte Videoliste (1.20)")
           if "X-App-Version" not in z.read("base/assets/public/fuchs-native.js").decode("utf-8", "ignore"):
               fehlt.append("App-Version in fuchs-native.js (1.17)")
           print("Oberflaeche im Paket:", len(h), "Zeichen")
