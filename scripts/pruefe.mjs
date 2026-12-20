@@ -50,6 +50,15 @@ for (const app of cfg.apps) {
   };
   markenPruefen(app.marken, html, 'index.html');
   if (existsSync(join(www, 'fuchs-native.js'))) markenPruefen(app.markenNative, readFileSync(join(www, 'fuchs-native.js'), 'utf8'), 'fuchs-native.js');
+  // 1.19: Ausgebaute Teile duerfen nicht mehr im Paket stecken (z. B. die Face-ID-Sperre).
+  const verbotenPruefen = (liste, text, wo) => {
+    const eintraege = Object.entries(liste || {}).filter(([k]) => !k.startsWith('_'));
+    if (!eintraege.length) return;
+    const drin = eintraege.filter(([, m]) => text.includes(m)).map(([k]) => k);
+    if (drin.length) nok(`Ausgebautes steckt noch in ${wo}: ${drin.join(', ')} — alte fuchs-native.js?`);
+    else ok(`nichts Ausgebautes in ${wo} (${eintraege.length} geprüft)`);
+  };
+  if (existsSync(join(www, 'fuchs-native.js'))) verbotenPruefen(app.markenNativeVerboten, readFileSync(join(www, 'fuchs-native.js'), 'utf8'), 'fuchs-native.js');
   const cfgZeile = /window\.FUCHS_CFG=(\{[^<]*\});/.exec(html);
   if (cfgZeile) console.log('  · Android-Push (FCM): ' + (JSON.parse(cfgZeile[1]).androidPush ? 'AN' : 'aus'));
 

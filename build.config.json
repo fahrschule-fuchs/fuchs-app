@@ -69,7 +69,20 @@
           "ersetzen": "href=\"https://app.fahrsyn.de/fl\"",
           "pflicht": false
         }
-      ]
+      ],
+      "marken": {
+        "_hinweis": "Muss im gebauten www/index.html stehen (scripts/pruefe.mjs, codemagic). Fehlt eine Marke, ist quellen/index.html aelter als der Server. Seit 1.19.",
+        "Theorie-Lektionen: Liste (1.19)": "async function renderLektionen()",
+        "Theorie-Lektionen: Player (1.19)": "async function renderLektion(",
+        "Theorie-Lektionen: Frage unter dem Video (1.19)": "function lkBlockZeigen(",
+        "Theorie-Lektionen: Abschlusstest (1.19)": "async function lkTestStarten(",
+        "Theorie-Lektionen: absolute Adresse in der App (1.19)": "const LK_BASIS = ",
+        "Theorie-Lektionen: Kachel nur bei Freischaltung (1.19)": "lkHatLektionen()) felder.push([\"lektionen\""
+      },
+      "markenNative": {
+        "_hinweis": "Muss in www/fuchs-native.js stehen.",
+        "App-Version (1.17)": "X-App-Version"
+      }
     },
     {
       "id": "fahrlehrer",
@@ -142,15 +155,21 @@
         "Unterschrift mit dem Finger (1.18)": "function paSignatur(feld)",
         "Buero-Anmeldung (1.18)": "Büro? Hier mit dem Manager-Zugang anmelden",
         "Dokumente beim Manager (1.18)": "/api/pa-app/",
-        "Start wartet auf Keychain/Keystore (1.18)": "window.FuchsNative.speicherBereit()"
+        "Start wartet auf Keychain/Keystore (1.18)": "window.FuchsNative.speicherBereit()",
+        "Theorie-Lektionen in der Schuelerakte (1.19)": "function akteLektionenHtml(",
+        "7TF-Zusatzstunde vom Buero vorbelegt (1.19)": "function zusatzEntfernt(",
+        "pdf.js-Adresse mit Zoom-Fassung (1.19)": "pdf.min.js?v=3876"
       },
       "markenNative": {
-        "_hinweis": "Muss in www/fuchs-native.js stehen (1.18).",
+        "_hinweis": "Muss in www/fuchs-native.js stehen (1.18/1.19).",
         "App-Version (1.17)": "X-App-Version",
-        "Face ID / Geraete-PIN fuer Dokumente (1.18)": "BiometricAuthNative",
         "Schluessel in Keychain/Keystore (1.18)": "SecureStorage",
-        "Sperre nach 5 Min. im Hintergrund (1.18)": "DOK_SPERRE_MS",
         "Herunterladen ueber den Systembrowser (1.18)": "window.paHerunterladen"
+      },
+      "markenNativeVerboten": {
+        "_hinweis": "Darf NICHT mehr in www/fuchs-native.js stehen (1.19: Face-ID-Sperre ausgebaut).",
+        "Face-ID-/PIN-Sperre (1.18, ausgebaut in 1.19)": "BiometricAuthNative",
+        "5-Minuten-Sperre (1.18, ausgebaut in 1.19)": "DOK_SPERRE_MS"
       }
     }
   ]

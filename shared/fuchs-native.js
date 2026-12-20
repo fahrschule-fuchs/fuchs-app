@@ -13,7 +13,7 @@
      3. Externe Links (WhatsApp, Karten, Telefon) oeffnen im System.
      4. Android-Zurueck, Startbildschirm, Offline-Hinweis.
      (5. Kamera, 6. App-Version und Update-Hinweis - seit 1.17)
-     (7. Dokumente: Face ID/Geraete-PIN, Keychain, Herunterladen - seit 1.18)
+     (7. Dokumente: Keychain, Herunterladen - seit 1.18; Face-ID-Sperre 1.19 ausgebaut)
 
    Erwartet die vom Build erzeugte Konstante window.FUCHS_CFG.
    ===================================================================== */
@@ -615,7 +615,7 @@
   }
 
   /* =================================================================
-     7. DOKUMENTE (Fahrlehrer-App, 1.18)
+     7. DOKUMENTE (Fahrlehrer-App, 1.18 / 1.19)
      -----------------------------------------------------------------
      Die Personalakte (Karte "Dokumente", Buero-Anmeldung) steckt
      unveraendert in fahrlehrer_bereich.html. Hier kommt nur dazu, was
@@ -623,25 +623,14 @@
        a) Der persoenliche Dokumente-Schluessel liegt in Keychain (iOS)
           bzw. Keystore (Android) statt in localStorage
           (Plugin @aparajita/capacitor-secure-storage).
-       b) Beim Oeffnen der Dokumente fragt die App nach Face ID,
-          Touch ID oder Fingerabdruck, ersatzweise nach der Geraete-PIN
-          (Plugin @aparajita/capacitor-biometric-auth). Hat das Geraet
-          gar keine Sperre, gibt die App den Schluessel ab - dann fragt
-          die Seite wie im Browser nach dem Passwort.
-       c) Nach 5 Minuten im Hintergrund ist wieder gesperrt; solange die
-          App im Hintergrund ist, deckt ein Schild offene Dokumente ab.
-       d) Herunterladen oeffnet den Einmal-Link (60 s) im Systembrowser,
+       b) Herunterladen oeffnet den Einmal-Link (60 s) im Systembrowser,
           weil eine App-Huelle Blob-Downloads nicht speichern kann.
-     Der Rest der App (Startseite, Schueler, Kalender) bleibt ungesperrt.
+     1.19: Die Face-ID-/PIN-Sperre vor den Dokumenten (1.18) ist wieder
+     ausgebaut (ungenutzt). Die Dokumente oeffnen wie im Browser.
      ================================================================= */
   if (NATIV && CFG.app === 'fahrlehrer') {
-    var DOK_SPERRE_MS = 5 * 60 * 1000;
     var DOK_SCHLUESSEL = 'fuchs_pa_sitzung';
     var SS = P.SecureStorage || null;
-    var BIO = P.BiometricAuthNative || null;
-    var dokFrei = false;            // nach Face ID/PIN oder frischem Passwort
-    var dokHintergrund = 0;
-    var dokLaeuft = null;
     var dokEingebaut = false;
     var dokBereit = null;
     var schluesselWert = null;      // nur hier im Speicher, nie im localStorage
@@ -670,7 +659,7 @@
       Storage.prototype.setItem = function (k, v) {
         if (k === DOK_SCHLUESSEL && istLS(this)) {
           var neu = String(v);
-          if (neu !== schluesselWert) { schluesselWert = neu; dokFrei = true; ssSchreiben(neu); }   // gerade mit Passwort angemeldet
+          if (neu !== schluesselWert) { schluesselWert = neu; ssSchreiben(neu); }
           return;
         }
         return lsSet.apply(this, arguments);
@@ -685,51 +674,7 @@
       };
     }
 
-    var schluesselDa = function () { try { return !!PA; } catch (e) { return false; } };   // eslint-disable-line no-undef
-    var dokSichtbar = function () {
-      return !!document.querySelector('#paSeiten, #dokGesperrt, .pa-tabs button[onclick*="PA_REITER"]');
-    };
-
-    var sperrBild = function () {
-      try {
-        var m = main();                                                   // eslint-disable-line no-undef
-        if (!m) return;
-        m.innerHTML = (typeof paKopf === 'function' ? paKopf() : '') +    // eslint-disable-line no-undef
-          '<div class="card" id="dokGesperrt" style="cursor:default;text-align:center;padding:22px 16px">' +
-          '<div style="font-size:34px;line-height:1">🔒</div>' +
-          '<div style="font-weight:800;margin:8px 0 4px">Dokumente gesperrt</div>' +
-          '<div class="meta" style="font-size:13.5px;line-height:1.45">Zum Öffnen Face ID, Fingerabdruck oder die Geräte-PIN verwenden.</div>' +
-          '<button class="btn-primary" id="dokEntsperren" style="margin-top:12px">Entsperren</button></div>';
-        document.getElementById('dokEntsperren').onclick = function () { window.viewDokumente(); };
-      } catch (e) {}
-    };
-
-    // b) Face ID / Fingerabdruck, ersatzweise Geraete-PIN
-    var entsperren = function () {
-      if (dokLaeuft) return dokLaeuft;
-      var frage = !BIO ? Promise.resolve('ohne') : BIO.checkBiometry().then(function (i) {
-        if (!i || (!i.isAvailable && !i.deviceIsSecure)) return 'ohne';
-        return BIO.internalAuthenticate({
-          reason: 'Deine Dokumente öffnen',
-          cancelTitle: 'Abbrechen',
-          allowDeviceCredential: true,
-          iosFallbackTitle: 'Code eingeben',
-          androidTitle: 'Dokumente öffnen',
-          androidSubtitle: 'Mit Fingerabdruck, Gesicht oder Geräte-PIN',
-          androidConfirmationRequired: false
-        }).then(function () { return 'ok'; });
-      });
-      dokLaeuft = frage.then(function (r) {
-        if (r === 'ok') { dokFrei = true; return true; }
-        // Geraet ohne jede Sperre: Schluessel abgeben, die Seite fragt nach dem Passwort.
-        try { if (typeof paAbmelden === 'function') paAbmelden(); } catch (e) {}   // eslint-disable-line no-undef
-        return true;
-      }, function () { return false; });   // abgebrochen oder fehlgeschlagen: gesperrt lassen
-      dokLaeuft.then(function () { dokLaeuft = null; });
-      return dokLaeuft;
-    };
-
-    // d) Herunterladen: Einmal-Link im Systembrowser (Teilen/Sichern dort)
+    // b) Herunterladen: Einmal-Link im Systembrowser (Teilen/Sichern dort)
     var herunterladen = function (id, fassung, knopf) {
       if (knopf) knopf.disabled = true;
       return Promise.resolve().then(function () {
@@ -743,20 +688,9 @@
       }).then(function () { if (knopf) knopf.disabled = false; });
     };
 
-    var sperreEinbauen = function () {
-      if (dokEingebaut || typeof window.viewDokumente !== 'function' || typeof window.viewDokument !== 'function') return;
+    var herunterladenEinbauen = function () {
+      if (dokEingebaut || typeof window.paHerunterladen !== 'function') return;
       dokEingebaut = true;
-      ['viewDokumente', 'viewDokument'].forEach(function (n) {
-        var alt = window[n];
-        window[n] = function () {
-          var self = this, args = arguments;
-          if (dokFrei || !schluesselDa()) return alt.apply(self, args);   // ohne Schluessel: Passwort wie im Browser
-          return entsperren().then(function (ok) {
-            if (ok) return alt.apply(self, args);
-            sperrBild();
-          });
-        };
-      });
       if (P.Browser && typeof window.paHerunterladen === 'function') window.paHerunterladen = herunterladen;
     };
 
@@ -764,7 +698,7 @@
     // erst den Schluessel aus Keychain/Keystore lesen, dann wie bisher starten.
     window.FuchsNative.speicherBereit = function () {
       if (dokBereit) return dokBereit;
-      sperreEinbauen();
+      herunterladenEinbauen();
       if (!SS) { dokBereit = Promise.resolve(); return dokBereit; }
       var lesen = SS.internalGetItem({ prefixedKey: DOK_SCHLUESSEL, sync: false })
         .then(function (r) { return r && typeof r.data === 'string' ? r.data : null; });
@@ -779,35 +713,9 @@
       return dokBereit;
     };
 
-    // c) Hintergrund: abdecken, nach 5 Minuten wieder sperren
-    var abdecken = function (an) {
-      var d = document.getElementById('dokSchild');
-      if (!an) { if (d) d.remove(); return; }
-      if (d || !document.body) return;
-      d = document.createElement('div');
-      d.id = 'dokSchild';
-      d.setAttribute('style', 'position:fixed;inset:0;z-index:2147483646;background:#FBF8F5;display:flex;align-items:center;justify-content:center;font-size:40px;');
-      d.textContent = '🔒';
-      document.body.appendChild(d);
-    };
-    if (P.App) {
-      P.App.addListener('appStateChange', function (z) {
-        if (!z) return;
-        if (!z.isActive) {
-          dokHintergrund = Date.now();
-          if (dokSichtbar()) abdecken(true);
-          return;
-        }
-        var lange = dokHintergrund && (Date.now() - dokHintergrund > DOK_SPERRE_MS);
-        dokHintergrund = 0;
-        if (lange) { dokFrei = false; if (dokSichtbar()) sperrBild(); }
-        abdecken(false);
-      });
-    }
-
     // Nur Zustand, nie der Schluessel selbst (Fehlersuche, Tests)
     window.FuchsNative.dokumenteStatus = function () {
-      return { frei: dokFrei, keychain: !!SS, biometrie: !!BIO, schluessel: !!schluesselWert, eingebaut: dokEingebaut };
+      return { keychain: !!SS, schluessel: !!schluesselWert, eingebaut: dokEingebaut };
     };
   }
 })();

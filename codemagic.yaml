@@ -15,7 +15,7 @@ workflows:
         # Update hochzaehlen - Apple nimmt keine zweite Fassung mit derselben
         # Nummer an. Aendern laesst sich das hier oder in der
         # Codemagic-Oberflaeche unter "Environment variables".
-        APP_VERSION: "1.18"
+        APP_VERSION: "1.19"
         IOS_DIR: "apps/schueler/ios/App"
         XCODE_PROJECT: "apps/schueler/ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
@@ -72,6 +72,12 @@ workflows:
               "Simulator-Erklaerblock und Paket-Fortschritt (1.17)": "function simFortschrittHTML(",
               "Rueckkehr nach Paketkauf (1.17)": "async function simRueckkehr(",
               "Platz fuer den Update-Hinweis (1.17)": 'id="fuchsUpdateHinweis"',
+              # 1.19 (20.12.2026): Theorie-Lektionen (Liste, Player, Frage unter dem Video, Abschlusstest)
+              "Theorie-Lektionen: Liste (1.19)": "async function renderLektionen()",
+              "Theorie-Lektionen: Player (1.19)": "async function renderLektion(",
+              "Theorie-Lektionen: Frage unter dem Video (1.19)": "function lkBlockZeigen(",
+              "Theorie-Lektionen: Abschlusstest (1.19)": "async function lkTestStarten(",
+              "Theorie-Lektionen: absolute Adresse in der App (1.19)": "const LK_BASIS = ",
           }
           fehlt = [name for name, marke in noetig.items() if marke not in s]
           # 26.11.2026: Die Huelle schickt die App-Version mit (Update-Hinweis 1.17)
@@ -263,7 +269,7 @@ workflows:
         - google_credentials
       vars:
         VERSION_OFFSET: 100
-        VERSION_NAME: "1.18"
+        VERSION_NAME: "1.19"
       node: 22
       java: 21
 
@@ -328,6 +334,12 @@ workflows:
               "Simulator-Erklaerblock und Paket-Fortschritt (1.17)": "function simFortschrittHTML(",
               "Rueckkehr nach Paketkauf (1.17)": "async function simRueckkehr(",
               "Platz fuer den Update-Hinweis (1.17)": 'id="fuchsUpdateHinweis"',
+              # 1.19 (20.12.2026): Theorie-Lektionen (Liste, Player, Frage unter dem Video, Abschlusstest)
+              "Theorie-Lektionen: Liste (1.19)": "async function renderLektionen()",
+              "Theorie-Lektionen: Player (1.19)": "async function renderLektion(",
+              "Theorie-Lektionen: Frage unter dem Video (1.19)": "function lkBlockZeigen(",
+              "Theorie-Lektionen: Abschlusstest (1.19)": "async function lkTestStarten(",
+              "Theorie-Lektionen: absolute Adresse in der App (1.19)": "const LK_BASIS = ",
           }
           fehlt = [name for name, marke in noetig.items() if marke not in s]
           # 26.11.2026: Die Huelle schickt die App-Version mit (Update-Hinweis 1.17)
@@ -459,7 +471,10 @@ workflows:
                     "Store-App Android (Build 1.9)", "renderTheorieThemen",
                     "sdPaketHTML", "kVerwaltungHTML", "schuld.offen_cent",
                     "Der Betrag bleibt als Guthaben auf deinem Fahrschulkonto.",
-                    'id="fuchsUpdateHinweis"')
+                    'id="fuchsUpdateHinweis"',
+                    # 1.19: Theorie-Lektionen
+                    "async function renderLektionen()", "async function renderLektion(",
+                    "function lkBlockZeigen(", "async function lkTestStarten(", "const LK_BASIS = ")
           fehlt = [w for w in noetig if w not in h]
           if "X-App-Version" not in z.read("base/assets/public/fuchs-native.js").decode("utf-8", "ignore"):
               fehlt.append("App-Version in fuchs-native.js (1.17)")
@@ -557,7 +572,7 @@ workflows:
         - google_credentials
       vars:
         VERSION_OFFSET: 20
-        VERSION_NAME: "1.18"
+        VERSION_NAME: "1.19"
       node: 22
       java: 21
 
@@ -671,15 +686,19 @@ workflows:
                               "async function viewDokumente()", "async function viewDokument(id)",
                               "function paSignatur(feld)", "/api/pa-app/",
                               "Büro? Hier mit dem Manager-Zugang anmelden",
-                              "window.FuchsNative.speicherBereit()") if w not in h]
-          # FL 1.18: Face ID/PIN, Keychain/Keystore, Herunterladen im Systembrowser
+                              "window.FuchsNative.speicherBereit()",
+                              # FL 1.19 (20.12.2026): Lektionen in der Akte, 7TF-Zusatzstunde vorbelegt, pdf.js mit Zoom
+                              "function akteLektionenHtml(", "function zusatzEntfernt(",
+                              "pdf.min.js?v=3876") if w not in h]
+          # FL 1.18: Keychain/Keystore, Herunterladen im Systembrowser
           n = z.read("base/assets/public/fuchs-native.js").decode("utf-8", "ignore")
-          fehlt += [w for w in ("X-App-Version", "BiometricAuthNative", "SecureStorage",
-                                "DOK_SPERRE_MS", "window.paHerunterladen") if w not in n]
+          fehlt += [w for w in ("X-App-Version", "SecureStorage", "window.paHerunterladen") if w not in n]
           plug = z.read("base/assets/capacitor.plugins.json").decode("utf-8", "ignore")
-          fehlt += [w for w in ("@aparajita/capacitor-biometric-auth", "@aparajita/capacitor-secure-storage") if w not in plug]
-          if b"USE_BIOMETRIC" not in z.read("base/manifest/AndroidManifest.xml"):
-              fehlt.append("Berechtigung USE_BIOMETRIC")
+          fehlt += [w for w in ("@aparajita/capacitor-secure-storage",) if w not in plug]
+          # FL 1.19: Face-ID-/PIN-Sperre ausgebaut - darf nicht mehr im Paket stecken
+          fehlt += ["ausgebaut, aber noch drin: " + w for w in ("BiometricAuthNative", "DOK_SPERRE_MS") if w in n]
+          if "capacitor-biometric-auth" in plug:
+              fehlt.append("ausgebaut, aber noch drin: Plugin capacitor-biometric-auth")
           print("Oberflaeche im Paket:", len(h), "Zeichen")
           if fehlt:
               raise SystemExit("ABBRUCH - fehlt im Paket: " + ", ".join(fehlt))
@@ -774,7 +793,7 @@ workflows:
         XCODE_PROJECT: "apps/fahrlehrer/ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
         INFO_PLIST: "apps/fahrlehrer/ios/App/App/Info.plist"
-        VERSION_NAME: "1.18"
+        VERSION_NAME: "1.19"
       node: 22
       xcode: latest
 
@@ -829,10 +848,9 @@ workflows:
           /usr/libexec/PlistBuddy -c 'Add :NSCameraUsageDescription string "Die App verwendet die Kamera, damit du Nachweise und Unterlagen zur Fahrausbildung fotografieren kannst."' "$INFO_PLIST" || true
           /usr/libexec/PlistBuddy -c 'Add :NSPhotoLibraryUsageDescription string "Die App greift auf deine Fotos zu, damit du Unterlagen zur Fahrausbildung auswaehlen und hochladen kannst."' "$INFO_PLIST" || true
           /usr/libexec/PlistBuddy -c 'Add :NSPhotoLibraryAddUsageDescription string "Die App kann Bilder in deiner Fotomediathek speichern."' "$INFO_PLIST" || true
-          # 1.18: Face ID schuetzt die Karte "Dokumente". Ohne diese Angabe verweigert iOS Face ID.
-          /usr/libexec/PlistBuddy -c 'Add :NSFaceIDUsageDescription string "Mit Face ID schuetzt die App deine persoenlichen Dokumente vor fremden Blicken."' "$INFO_PLIST" || true
+          # 1.19: Face-ID-Sperre der Dokumente ausgebaut - kein NSFaceIDUsageDescription mehr.
           echo "--- Zweckangaben im Info.plist ---"
-          for K in NSCameraUsageDescription NSPhotoLibraryUsageDescription NSPhotoLibraryAddUsageDescription NSFaceIDUsageDescription; do
+          for K in NSCameraUsageDescription NSPhotoLibraryUsageDescription NSPhotoLibraryAddUsageDescription; do
             /usr/libexec/PlistBuddy -c "Print :$K" "$INFO_PLIST" \
               || { echo "ABBRUCH: $K fehlt - Apple wuerde den Build nach dem Hochladen abweisen"; exit 1; }
           done
@@ -1005,18 +1023,21 @@ workflows:
                               "async function viewDokumente()", "async function viewDokument(id)",
                               "function paSignatur(feld)", "/api/pa-app/",
                               "Büro? Hier mit dem Manager-Zugang anmelden",
-                              "window.FuchsNative.speicherBereit()") if w not in h]
-          # FL 1.18: Face ID/PIN, Keychain, Herunterladen im Systembrowser
+                              "window.FuchsNative.speicherBereit()",
+                              # FL 1.19 (20.12.2026): Lektionen in der Akte, 7TF-Zusatzstunde vorbelegt, pdf.js mit Zoom
+                              "function akteLektionenHtml(", "function zusatzEntfernt(",
+                              "pdf.min.js?v=3876") if w not in h]
+          # FL 1.18: Keychain, Herunterladen im Systembrowser
           ordner = treffer[0][:-len("index.html")]
           n = z.read(ordner + "fuchs-native.js").decode("utf-8", "ignore")
-          fehlt += [w for w in ("X-App-Version", "BiometricAuthNative", "SecureStorage",
-                                "DOK_SPERRE_MS", "window.paHerunterladen") if w not in n]
+          fehlt += [w for w in ("X-App-Version", "SecureStorage", "window.paHerunterladen") if w not in n]
           konf = [k for k in z.namelist() if k.endswith(".app/capacitor.config.json")]
           klassen = z.read(konf[0]).decode("utf-8", "ignore") if konf else ""
-          fehlt += [w for w in ("BiometricAuthNative", "SecureStorage") if w not in klassen]
-          plist = [k for k in z.namelist() if k.endswith(".app/Info.plist")]
-          if not plist or b"NSFaceIDUsageDescription" not in z.read(plist[0]):
-              fehlt.append("NSFaceIDUsageDescription")
+          fehlt += [w for w in ("SecureStorage",) if w not in klassen]
+          # FL 1.19: Face-ID-/PIN-Sperre ausgebaut - darf nicht mehr in der App stecken
+          fehlt += ["ausgebaut, aber noch drin: " + w for w in ("BiometricAuthNative", "DOK_SPERRE_MS") if w in n]
+          if "BiometricAuthNative" in klassen:
+              fehlt.append("ausgebaut, aber noch drin: Plugin BiometricAuthNative")
           print("Oberflaeche in der App:", len(h), "Zeichen")
           if fehlt:
               raise SystemExit("ABBRUCH - fehlt in der App: " + ", ".join(fehlt))
