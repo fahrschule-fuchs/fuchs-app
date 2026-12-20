@@ -279,6 +279,35 @@
   .lb-fuss{box-shadow:0 calc(var(--lb-push, 0px) + 20px) 0 var(--bg);}
   .lb-knopf.kennz.an{border-color:#2F6FD6; color:#2F6FD6; background:#EAF1FC;}
   .lb-knopf.stark.gefahr{background:#C0392B; border-color:#C0392B; color:#fff;}
+  /* 19.12.2026: Theorie-Lektionen */
+  .lk-rahmen{position:relative; background:#000; border-radius:14px; overflow:hidden; line-height:0; flex-shrink:0;}
+  .lk-rahmen video{width:100%; aspect-ratio:16/9; background:#000; display:block;}
+  /* Frage als Block DIREKT UNTER dem angehaltenen Video (19.12.2026 abends, Wunsch Cowork):
+     das Video bleibt sichtbar (Lernspiel-Tafeln), die Seite scrollt zur Frage. */
+  .lk-ueber{display:flex; flex-direction:column; flex-shrink:0; line-height:1.4; scroll-margin:8px;}
+  .lk-frage{background:#fff; border:2px solid var(--orange); border-radius:16px; padding:14px; width:100%; box-shadow:0 4px 14px rgba(0,0,0,.08);}
+  .lk-gesperrt{opacity:.45; pointer-events:none;}
+  .lk-frage-text{font-size:15.5px; font-weight:700; color:var(--dark); margin:4px 0 8px; line-height:1.4;}
+  .lk-antwort{display:block; width:100%; text-align:left; background:#fff; border:1.5px solid var(--line,#e6ded7); border-radius:12px; padding:10px 12px; margin:6px 0; font-size:14.5px; color:var(--dark); cursor:pointer; font-family:inherit;}
+  .lk-antwort.gewaehlt{border-color:var(--orange); background:var(--orange-soft);}
+  .lk-antwort.richtig{border-color:#2E9E5B; background:#E8F6EE;}
+  .lk-antwort.falsch{border-color:#D64545; background:#FCEBEB;}
+  .lk-richtig{color:#2E7D4F; font-weight:700; margin-top:6px;}
+  .lk-falsch{color:#B3261E; font-weight:700; margin-top:6px;}
+  .lk-erkl{font-size:13.5px; color:var(--dark); margin-top:4px; line-height:1.45;}
+  .lk-leiste{display:flex; align-items:center; gap:10px; margin-top:8px;}
+  .lk-leiste input[type=range]{flex:1; accent-color:var(--orange); --lk-weit:0%;
+    background:linear-gradient(90deg, var(--orange-soft) var(--lk-weit), transparent var(--lk-weit)); border-radius:6px;}
+  .lk-knopf{width:44px; height:44px; border-radius:50%; border:none; background:var(--orange); color:#fff; font-size:17px; cursor:pointer; flex:none;}
+  .lk-zeit{font-size:12.5px; color:var(--gray); font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .lk-leiste2{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:6px; font-size:13px;}
+  .lk-leiste2 select{font-size:13px; padding:4px 6px; border-radius:8px; border:1px solid var(--line,#e6ded7); background:#fff;}
+  .lk-sperre{background:var(--orange-soft); border-radius:10px; padding:6px 10px; margin-top:6px;}
+  .lk-kapitel{display:flex; gap:10px; align-items:center; padding:9px 12px; border:1px solid var(--line,#e6ded7); border-radius:12px; margin:5px 0; background:#fff; cursor:pointer; font-size:14px;}
+  .lk-kapitel.zu{opacity:.55; cursor:default;}
+  .lk-test.zu{opacity:.85;}
+  .lk-ergebnis.gut{border-left:5px solid #2E9E5B;}
+  .lk-ergebnis.schlecht{border-left:5px solid #D64545;}
   .lb-dialog{position:fixed; inset:0; z-index:10010; background:rgba(0,0,0,.5); display:flex;
     align-items:center; justify-content:center; padding:16px;}
   .lb-dialog-karte{background:#fff; border-radius:18px; width:100%; max-width:420px; padding:18px;
@@ -1755,6 +1784,7 @@ const SD_SYM = {
   // Frueher ein Vorhaengeschloss. Ein Schloss heisst "zu" - gemeint ist aber
   // das Gegenteil. Jetzt ein Lenkrad (Benjamin, 09.09.2026).
   simulator: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><circle cx="12" cy="10" r="3"/></svg>',
+  lektionen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="m10 9 4 2-4 2z"/><path d="M8 20h8"/></svg>',
   freietermine: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.7"/><path d="M12 3.5v5.8"/><path d="m4.7 16.3 4.9-2.9"/><path d="m19.3 16.3-4.9-2.9"/></svg>',
 };
 
@@ -1770,6 +1800,8 @@ function sdWeitereHTML(d) {
       : "selbst buchen", "waehleTab('fahrstunden','Fahrstunden','frei')"],
   ];
   if (d && d.kurse_aktiv) felder.push(["erstehilfe", "Erste-Hilfe-Kurs", "Termin buchen", "renderKurse()"]);
+  // 19.12.2026: Theorie-Lektionen - nur wenn fuer diesen Zugang freigeschaltet (Einstellung der Leitung)
+  if (typeof lkHatLektionen === "function" && lkHatLektionen()) felder.push(["lektionen", "Theorie-Lektionen", "Video & Test", "renderLektionen()"]);
   // 25.11.2026: Fahrsimulator - nur fuer berechtigte Karteien (nicht 7-Tage-Fuchs)
   if (d && d.simulator && d.simulator.karte) felder.push(["simulator", "Fahrsimulator", d.simulator.offen ? d.simulator.offen + " Einheiten offen" : "Paket & Termine", "renderSimulator()"]);
   // Bleibt am Ende eine Kachel allein uebrig, nimmt sie die ganze Breite -
@@ -2672,6 +2704,470 @@ function renderPlayer(nr) {
   });
   v.addEventListener("pause", () => { speichere("fuchs_mediathek", fortschritt); meldeVideoStand(nr); });
   main.scrollTop = 0;
+}
+
+// ── Theorie-Lektionen (19.12.2026, Benjamin) ─────────────────
+// Nachfolger der Mediathek-Videos: Video mit Aufmerksamkeitsfragen, Vorspul-Sperre,
+// Geschwindigkeitsgrenze, Abschlusstest. Die Mediathek oben bleibt unveraendert.
+// Alles, was zaehlt, rechnet der Server (Manager, lektionen.js): Loesungen, weiteste
+// Stelle, Netto-Zeit, Testauswertung. Die Seite zeigt nur an und meldet.
+// Medien kommen ueber befristete Links; in der Store-App liegt die Seite lokal,
+// deshalb fuer <video>/<img> die absolute Adresse.
+const LK_BASIS = /^\/app(\/|$)/.test(location.pathname) && /^https?:$/.test(location.protocol) ? "" : "https://app.fahrsyn.de/app/";
+let lkStatus = { geladen: false, sichtbar: false, lektionen: [], fuer: null };
+let lkAktiv = null;      // { l, stand, v, ... } der offenen Lektion
+async function lkPost(pfad, daten) {
+  const r = await fetch("lektionen/" + pfad, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({ token }, daten || {})),
+  });
+  let d = null;
+  try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw Object.assign(new Error((d && d.fehler) || ("Fehler " + r.status)), { status: r.status, daten: d });
+  return d;
+}
+let lkLaedt = null;
+// Wird von der Startseite (sdWeitereHTML) gefragt. Beim ersten Mal je Zugang wird die
+// Liste im Hintergrund geholt; ist dann etwas freigeschaltet, kommt die Kachel nach.
+function lkHatLektionen() {
+  if (token && lkStatus.fuer !== token && !lkLaedt) lkLaedt = lkListeLaden().finally(() => { lkLaedt = null; });
+  return lkStatus.geladen && lkStatus.fuer === token && lkStatus.sichtbar;
+}
+async function lkListeLaden() {
+  if (!token) { lkStatus = { geladen: true, sichtbar: false, lektionen: [], fuer: token }; return lkStatus; }
+  try {
+    const d = await lkPost("liste");
+    lkStatus = { geladen: true, sichtbar: !!(d && d.sichtbar), lektionen: (d && d.lektionen) || [], fuer: token };
+  } catch (e) {
+    lkStatus = { geladen: true, sichtbar: false, lektionen: [], fuer: token };
+  }
+  // Kachel auf der Startseite nachreichen, falls die Startseite schon steht
+  if (lkStatus.sichtbar && document.querySelector(".sd-raster") && !document.querySelector('.sd-feld[onclick^="renderLektionen"]')) {
+    try { if (typeof renderHome === "function" && !lkAktiv) renderHome(); } catch (e) {}
+  }
+  return lkStatus;
+}
+function lkZeit(s) { s = Math.max(0, Math.floor(Number(s) || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+async function renderLektionen() {
+  lkSchliessen();
+  aktiv = null;
+  main.innerHTML = `<button class="btn-ghost" onclick="renderHome()">← Start</button>
+    <h1 style="margin-bottom:2px;">Theorie-Lektionen</h1>
+    <div class="meta" style="margin-top:0;">Video mit Fragen – danach ein kurzer Abschlusstest.</div>
+    <div id="lkListe"><div class="meta">Lädt …</div></div>`;
+  main.scrollTop = 0;
+  await lkListeLaden();
+  const el = document.getElementById("lkListe");
+  if (!el) return;
+  if (!lkStatus.sichtbar) { el.innerHTML = '<div class="card" style="cursor:default">Für dich sind gerade keine Lektionen freigeschaltet.</div>'; return; }
+  el.innerHTML = lkStatus.lektionen.map(l => {
+    const fertig = !!l.abgeschlossen_am;
+    const pct = Math.min(100, Math.round(l.gesehen_pct || 0));
+    const sub = fertig ? "✓ abgeschlossen"
+      : l.test_bestanden ? "Test bestanden"
+      : pct > 0 ? pct + " % gesehen · Fragen " + l.fragen_beantwortet + "/" + l.fragen_gesamt : "noch offen";
+    return `<div class="card zeile" onclick="renderLektion('${esc(l.kennung)}')">
+      <div class="nr ${fertig ? "done" : ""}">${esc(l.thema)}</div>
+      <div class="info"><div class="titel">${esc(l.titel)}${l.test ? ' <span class="meta">(Test)</span>' : ""}</div>
+        <div class="sub">${lkZeit(l.dauer_sek)} Min · ${esc(sub)}</div>
+        ${pct > 0 && !fertig ? `<div class="bar"><div style="width:${pct}%"></div></div>` : ""}</div>
+      <div class="play">▶</div></div>`;
+  }).join("") + '<div class="hint">ℹ️ Ergänzung – ersetzt nicht den Pflicht-Theorieunterricht in deiner Filiale.</div>';
+}
+
+function lkSchliessen() {
+  const a = lkAktiv;
+  if (!a) return;
+  lkAktiv = null;
+  try { a.v.pause(); } catch (e) {}
+  clearInterval(a.uhr);
+  lkTaktSenden(a, "schliessen");
+  document.removeEventListener("visibilitychange", a.sichtbarkeit);
+  window.removeEventListener("pagehide", a.weg);
+  document.removeEventListener("keydown", a.taste, true);
+}
+
+async function renderLektion(kennung, startBei) {
+  lkSchliessen();
+  aktiv = null;
+  main.innerHTML = '<button class="btn-ghost" onclick="renderLektionen()">← Alle Lektionen</button><div class="meta">Lädt …</div>';
+  let d;
+  try { d = await lkPost("lektion", { id: kennung }); }
+  catch (e) { main.innerHTML = `<button class="btn-ghost" onclick="renderLektionen()">← Alle Lektionen</button><div class="card" style="cursor:default">${esc(e.message)}</div>`; return; }
+  const l = d.lektion, st = d.stand, r = st.regeln;
+  const tempi = [1, 1.1, 1.25, 1.5, 1.75, 2].filter(x => x <= r.max_tempo + 1e-9);
+  main.innerHTML = `
+    <button class="btn-ghost" onclick="renderLektionen()">← Alle Lektionen</button>
+    <div><div class="eyebrow">Thema ${esc(l.thema)}</div>
+      <h1 style="font-size:20px; line-height:1.3;">${esc(l.titel)}</h1></div>
+    <div class="lk-rahmen" id="lkRahmen">
+      <video id="lkVideo" playsinline webkit-playsinline preload="metadata" disablepictureinpicture
+        controlslist="nodownload noplaybackrate noremoteplayback nofullscreen" src="${esc(LK_BASIS + l.video)}"></video>
+    </div>
+    <div class="lk-ueber" id="lkUeber" style="display:none"></div>
+    <div class="lk-leiste">
+      <button class="lk-knopf" id="lkPlay" aria-label="Abspielen">▶</button>
+      <input type="range" id="lkSuche" min="0" max="${l.dauer_sek}" step="0.5" value="0" aria-label="Position">
+      <span class="lk-zeit" id="lkZeit">0:00 / ${lkZeit(l.dauer_sek)}</span>
+    </div>
+    <div class="lk-leiste2">
+      ${tempi.length > 1 ? `<label>Tempo <select id="lkTempo">${tempi.map(t => `<option value="${t}">${String(t).replace(".", ",")}×</option>`).join("")}</select></label>` : ""}
+      ${l.untertitel ? '<button class="btn-ghost" id="lkUt" style="padding:6px 10px">Untertitel ein</button>' : ""}
+      <span class="meta" id="lkGesehen"></span>
+    </div>
+    <div class="lk-sperre meta" id="lkSperre" style="display:none">⏩ Vorspulen geht nur bis zur Stelle, die du schon gesehen hast.</div>
+    <div class="eyebrow" style="margin-top:6px">Kapitel</div>
+    <div id="lkKapitel"></div>
+    <div id="lkTestKarte"></div>
+    <div class="hint">ℹ️ Das Video hält an, wenn du die App verlässt oder das Handy sperrst. Gezählt wird nur, was wirklich läuft.</div>`;
+  main.scrollTop = 0;
+  const v = document.getElementById("lkVideo");
+  const a = lkAktiv = {
+    l, stand: st, r, v, weiteste: Number(st.weiteste_pos) || 0, gespielt: 0, letzteMessung: 0,
+    beantwortet: new Set(l.fragen.filter(q => q.beantwortet).map(q => q.id)),
+    frageOffen: null, frageStart: 0, letzteZeit: 0, seitAnwesenheit: 0, anwesenheitOffen: false, testFrei: !!st.test_freigegeben,
+    seitTakt: 0, sendet: false,
+  };
+  lkKapitelZeichnen(a);
+  lkTestKarte(a);
+  lkGesehenText(a);
+
+  v.addEventListener("loadedmetadata", () => {
+    const p = startBei != null ? Number(startBei) : Number(st.pos) || 0;
+    const ziel = Math.min(p, a.weiteste);
+    if (ziel > 1 && ziel < (v.duration || l.dauer_sek) - 2) v.currentTime = ziel;
+    a.letzteZeit = v.currentTime;
+  });
+  // Vorspul-Sperre: ueber die weiteste gesehene Stelle hinaus geht es nicht.
+  // Zurueck geht immer. Gilt fuer Suchleiste, Tastatur und jeden anderen Weg.
+  v.addEventListener("seeking", () => {
+    if (v.currentTime > a.weiteste + 1) { v.currentTime = a.weiteste; lkSperreZeigen(); }
+  });
+  v.addEventListener("timeupdate", () => {
+    const t = v.currentTime;
+    const schritt = t - a.letzteZeit;
+    // Normales Abspielen: Schritt klein und vorwaerts -> weiteste Stelle waechst mit
+    if (!v.seeking && schritt > 0 && schritt <= 1.5 * Math.max(1, v.playbackRate) + 0.6 && a.letzteZeit >= a.weiteste - 1.5) {
+      a.weiteste = Math.max(a.weiteste, Math.min(t, l.dauer_sek));
+    }
+    a.letzteZeit = t;
+    lkLeisteAuffrischen(a);
+    // Aufmerksamkeitsfrage faellig?
+    if (!a.frageOffen) {
+      const q = l.fragen.find(x => !a.beantwortet.has(x.id) && t >= x.zeit && x.zeit <= a.weiteste + 1.5);
+      if (q) lkFrageZeigen(a, q);
+    }
+  });
+  v.addEventListener("ratechange", () => {
+    if (v.playbackRate > r.max_tempo + 1e-9 || v.playbackRate < 0.5) v.playbackRate = Math.min(Math.max(v.playbackRate, 1), r.max_tempo);
+  });
+  v.addEventListener("play", () => {
+    if (a.frageOffen || a.anwesenheitOffen) { v.pause(); return; }
+    document.getElementById("lkPlay").textContent = "❚❚";
+  });
+  v.addEventListener("pause", () => { document.getElementById("lkPlay").textContent = "▶"; lkTaktSenden(a, "pause"); });
+  v.addEventListener("ended", () => { lkTaktSenden(a, "ende"); });
+  document.getElementById("lkPlay").onclick = () => { a.seitAnwesenheit = 0; if (v.paused) v.play().catch(() => {}); else v.pause(); };
+  v.addEventListener("click", () => { a.seitAnwesenheit = 0; if (v.paused) v.play().catch(() => {}); else v.pause(); });
+  const suche = document.getElementById("lkSuche");
+  suche.addEventListener("input", () => {
+    let ziel = Number(suche.value);
+    if (ziel > a.weiteste + 0.5) { ziel = a.weiteste; suche.value = String(ziel); lkSperreZeigen(); }
+    v.currentTime = ziel;
+    a.seitAnwesenheit = 0;
+  });
+  const tempo = document.getElementById("lkTempo");
+  if (tempo) tempo.onchange = () => { v.playbackRate = Math.min(Number(tempo.value) || 1, r.max_tempo); };
+  if (l.untertitel) lkUntertitel(a);
+  // Tastatur (Web-App am Rechner): Pfeil rechts/"l"/Ende springen nicht ueber die Sperre
+  a.taste = (ev) => {
+    if (!lkAktiv || lkAktiv !== a || a.frageOffen) return;
+    if (ev.target && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(ev.target.tagName) && ev.target.id !== "lkSuche") return;
+    const k = ev.key;
+    if (k === " " || k === "k") { ev.preventDefault(); if (v.paused) v.play().catch(() => {}); else v.pause(); }
+    else if (k === "ArrowLeft" || k === "j") { ev.preventDefault(); v.currentTime = Math.max(0, v.currentTime - (k === "j" ? 10 : 5)); }
+    else if (k === "ArrowRight" || k === "l" || k === "End") {
+      ev.preventDefault();
+      const ziel = k === "End" ? l.dauer_sek : v.currentTime + (k === "l" ? 10 : 5);
+      if (ziel > a.weiteste + 0.5) lkSperreZeigen();
+      v.currentTime = Math.min(ziel, a.weiteste);
+    }
+  };
+  document.addEventListener("keydown", a.taste, true);
+  // App im Hintergrund / Bildschirm gesperrt -> Pause
+  a.sichtbarkeit = () => { if (document.visibilityState !== "visible") { try { v.pause(); } catch (e) {} lkTaktSenden(a, "hintergrund"); } };
+  a.weg = () => { try { v.pause(); } catch (e) {} lkTaktSenden(a, "verlassen"); };
+  document.addEventListener("visibilitychange", a.sichtbarkeit);
+  window.addEventListener("pagehide", a.weg);
+  // Netto-Uhr: zaehlt nur, solange das Video wirklich laeuft und die Seite sichtbar ist
+  a.letzteMessung = performance.now();
+  a.uhr = setInterval(() => {
+    const jetzt = performance.now();
+    const dt = Math.min(2, (jetzt - a.letzteMessung) / 1000);
+    a.letzteMessung = jetzt;
+    const laeuft = !v.paused && !v.ended && !v.seeking && v.readyState >= 3 && document.visibilityState === "visible";
+    if (laeuft) {
+      a.gespielt += dt; a.seitTakt += dt; a.seitAnwesenheit += dt;
+      if (r.anwesenheit_minuten > 0 && a.seitAnwesenheit >= r.anwesenheit_minuten * 60 && !a.anwesenheitOffen) lkAnwesenheit(a);
+    }
+    if (a.seitTakt >= 10) lkTaktSenden(a, "takt");
+  }, 500);
+}
+
+function lkSperreZeigen() {
+  const s = document.getElementById("lkSperre");
+  if (!s) return;
+  s.style.display = "block";
+  clearTimeout(s._t); s._t = setTimeout(() => { s.style.display = "none"; }, 2600);
+}
+function lkLeisteAuffrischen(a) {
+  const s = document.getElementById("lkSuche"), z = document.getElementById("lkZeit");
+  if (s && document.activeElement !== s) s.value = String(a.v.currentTime);
+  if (s) s.style.setProperty("--lk-weit", Math.min(100, a.weiteste / a.l.dauer_sek * 100) + "%");
+  if (z) z.textContent = lkZeit(a.v.currentTime) + " / " + lkZeit(a.l.dauer_sek);
+}
+function lkGesehenText(a) {
+  const el = document.getElementById("lkGesehen");
+  if (el) el.textContent = Math.floor(a.weiteste / a.l.dauer_sek * 100) + " % gesehen · Fragen " + a.beantwortet.size + "/" + a.l.fragen.length;
+}
+function lkKapitelZeichnen(a) {
+  const el = document.getElementById("lkKapitel");
+  if (!el) return;
+  el.innerHTML = a.l.kapitel.map(k => {
+    const frei = k.start <= a.weiteste + 0.5;
+    return `<div class="lk-kapitel ${frei ? "" : "zu"}" ${frei ? `onclick="lkSpringe(${Number(k.start)})"` : ""}>
+      <span>${frei ? "▶" : "🔒"}</span><span style="flex:1">${esc(k.titel)}</span><span class="meta">${lkZeit(k.start)}</span></div>`;
+  }).join("");
+}
+function lkSpringe(t) {
+  const a = lkAktiv;
+  if (!a) return;
+  a.v.currentTime = Math.min(Number(t) || 0, a.weiteste);
+  a.v.play().catch(() => {});
+  try { document.getElementById("lkRahmen").scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+}
+
+async function lkTaktSenden(a, grund) {
+  if (!a || !token) return;
+  if (a.sendet && grund === "takt") return;
+  const gespielt = a.gespielt;
+  const pos = a.v ? a.v.currentTime : 0;
+  a.gespielt = 0; a.seitTakt = 0; a.sendet = true;
+  try {
+    const d = await lkPost("takt", { id: a.l.kennung, pos, gespielt_sek: Math.round(gespielt * 10) / 10, tempo: a.v ? a.v.playbackRate : 1, grund });
+    // Ein anderes Geraet kann weiter gekommen sein - der Server hat recht
+    if (d && d.ok) {
+      if (d.weiteste_pos > a.weiteste) a.weiteste = d.weiteste_pos;
+      const vorher = a.testFrei;
+      a.testFrei = !!d.test_freigegeben;
+      if (lkAktiv === a) {
+        lkGesehenText(a); lkKapitelZeichnen(a);
+        if (vorher !== a.testFrei || grund !== "takt") lkTestKarte(a);
+      }
+    }
+  } catch (e) {
+    a.gespielt += gespielt;    // beim naechsten Mal mitschicken
+  }
+  a.sendet = false;
+}
+
+// Frage-Block liegt UNTER dem Video (Video bleibt sichtbar, z. B. Lernspiel-Tafeln).
+// Waehrend eine Frage offen ist, sind Leiste und Kapitel gesperrt.
+function lkBlockSperre(an) {
+  document.querySelectorAll(".lk-leiste, .lk-leiste2, #lkKapitel").forEach(e => e.classList.toggle("lk-gesperrt", !!an));
+}
+// Scrollen: Video oben, Frage darunter; passt beides nicht, dann so, dass der Block ganz sichtbar ist.
+function lkBlockZeigen(el) {
+  try {
+    const r = document.getElementById("lkRahmen");
+    const box = (main && main.getBoundingClientRect) ? main.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+    if (r) r.scrollIntoView({ block: "start" });
+    if (el && el.getBoundingClientRect().bottom > box.bottom - 6) el.scrollIntoView({ block: "end" });
+  } catch (e) {}
+}
+function lkFrageZeigen(a, q) {
+  const v = a.v;
+  a.frageOffen = q;
+  try { v.pause(); } catch (e) {}
+  if (v.currentTime > q.zeit + 0.3) v.currentTime = q.zeit;
+  a.frageStart = Date.now();
+  const u = document.getElementById("lkUeber");
+  u.style.display = "flex";
+  u.innerHTML = `<div class="lk-frage">
+      <div class="eyebrow">Kurze Frage</div>
+      <div class="lk-frage-text">${esc(q.frage)}</div>
+      <div id="lkAntworten">${q.antworten.map((t, i) => `<button class="lk-antwort" data-i="${i}">${esc(t)}</button>`).join("")}</div>
+      <div id="lkErgebnis"></div></div>`;
+  u.querySelectorAll(".lk-antwort").forEach(b => b.onclick = () => lkAntworten(a, q, Number(b.dataset.i)));
+  lkBlockSperre(true);
+  lkBlockZeigen(u);
+}
+async function lkAntworten(a, q, i) {
+  const knoepfe = document.querySelectorAll(".lk-antwort");
+  knoepfe.forEach(b => { b.disabled = true; });
+  let d;
+  try { d = await lkPost("antwort", { id: a.l.kennung, frage: q.id, antwort: i, ms: Date.now() - a.frageStart }); }
+  catch (e) {
+    knoepfe.forEach(b => { b.disabled = false; });
+    document.getElementById("lkErgebnis").innerHTML = `<div class="lk-falsch">${esc(e.message || "Keine Verbindung – bitte noch einmal tippen.")}</div>`;
+    return;
+  }
+  a.beantwortet.add(q.id);
+  a.testFrei = !!d.test_freigegeben;
+  knoepfe.forEach(b => {
+    const n = Number(b.dataset.i);
+    if (n === d.richtige_antwort) b.classList.add("richtig");
+    else if (n === i) b.classList.add("falsch");
+  });
+  const erg = document.getElementById("lkErgebnis");
+  if (d.richtig) {
+    erg.innerHTML = `<div class="lk-richtig">✓ Richtig!</div><div class="lk-erkl">${esc(d.erklaerung)}</div>
+      <button class="btn-primary" id="lkWeiter" style="width:100%;margin-top:10px">Weiter</button>`;
+  } else {
+    erg.innerHTML = `<div class="lk-falsch">✗ Leider nicht richtig.</div><div class="lk-erkl">${esc(d.erklaerung)}</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn-ghost" id="lkNochmal" style="flex:1">Abschnitt nochmal ansehen</button>
+        <button class="btn-primary" id="lkWeiter" style="flex:1">Weiter</button></div>`;
+    document.getElementById("lkNochmal").onclick = () => lkFrageZu(a, d.kapitel_start);
+  }
+  document.getElementById("lkWeiter").onclick = () => lkFrageZu(a, null);
+  lkGesehenText(a);
+  lkTestKarte(a);
+  lkBlockZeigen(document.getElementById("lkUeber"));
+}
+function lkFrageZu(a, zurueck) {
+  a.frageOffen = null;
+  const u = document.getElementById("lkUeber");
+  if (u) { u.style.display = "none"; u.innerHTML = ""; }
+  lkBlockSperre(false);
+  if (zurueck != null) a.v.currentTime = Math.max(0, Number(zurueck) || 0);
+  a.seitAnwesenheit = 0;
+  a.v.play().catch(() => {});
+}
+function lkAnwesenheit(a) {
+  a.anwesenheitOffen = true;
+  try { a.v.pause(); } catch (e) {}
+  const u = document.getElementById("lkUeber");
+  u.style.display = "flex";
+  u.innerHTML = `<div class="lk-frage" style="text-align:center"><div class="lk-frage-text">Bist du noch da?</div>
+    <button class="btn-primary" id="lkDa" style="width:100%;margin-top:10px">Ja, weiter</button></div>`;
+  lkBlockSperre(true);
+  lkBlockZeigen(u);
+  document.getElementById("lkDa").onclick = () => {
+    a.anwesenheitOffen = false; a.seitAnwesenheit = 0;
+    u.style.display = "none"; u.innerHTML = "";
+    lkBlockSperre(false);
+    a.v.play().catch(() => {});
+  };
+}
+async function lkUntertitel(a) {
+  const k = document.getElementById("lkUt");
+  try {
+    const r = await fetch(LK_BASIS + a.l.untertitel);
+    if (!r.ok) throw new Error("vtt");
+    const url = URL.createObjectURL(new Blob([await r.text()], { type: "text/vtt" }));
+    if (lkAktiv !== a) return;
+    const t = document.createElement("track");
+    t.kind = "subtitles"; t.srclang = "de"; t.label = "Deutsch"; t.src = url;
+    a.v.appendChild(t);
+    try { t.track.mode = "disabled"; } catch (e) {}
+    k.onclick = () => {
+      const s = a.v.textTracks && a.v.textTracks[0];
+      if (!s) return;
+      s.mode = s.mode === "showing" ? "disabled" : "showing";
+      k.textContent = s.mode === "showing" ? "Untertitel aus" : "Untertitel ein";
+    };
+  } catch (e) { if (k) k.style.display = "none"; }
+}
+
+function lkTestKarte(a) {
+  const el = document.getElementById("lkTestKarte");
+  if (!el) return;
+  const l = a.l, r = a.r;
+  const pct = Math.floor(a.weiteste / l.dauer_sek * 100);
+  if (!a.testFrei) {
+    el.innerHTML = `<div class="card lk-test zu" style="cursor:default;display:block">
+      <div class="eyebrow">🔒 Abschlusstest</div>
+      <div class="sub" style="margin-top:4px">Wird frei, wenn du mindestens ${String(r.mindest_sehanteil).replace(".", ",")} % angesehen
+        (jetzt ${pct} %) und alle ${l.fragen.length} Fragen im Video beantwortet hast (jetzt ${a.beantwortet.size}).</div></div>`;
+    return;
+  }
+  el.innerHTML = `<div class="card lk-test" style="cursor:default;display:block">
+    <div class="eyebrow">✅ Abschlusstest</div>
+    <div class="sub" style="margin-top:4px">${l.test_anzahl} Fragen · bestanden ab ${l.test_bestehen} richtigen.</div>
+    <button class="btn-primary" style="width:100%;margin-top:10px" onclick="lkTestStarten()">Test starten</button></div>`;
+}
+async function lkTestStarten() {
+  const a = lkAktiv;
+  if (!a) return;
+  const l = a.l;
+  lkSchliessen();
+  main.innerHTML = '<div class="meta">Test wird vorbereitet …</div>';
+  let t;
+  try { t = await lkPost("test/start", { id: l.kennung }); }
+  catch (e) { main.innerHTML = `<button class="btn-ghost" onclick="renderLektion('${esc(l.kennung)}')">← Zur Lektion</button><div class="card" style="cursor:default">${esc(e.message)}</div>`; return; }
+  const antworten = {};
+  main.innerHTML = `
+    <button class="btn-ghost" onclick="renderLektion('${esc(l.kennung)}')">← Zur Lektion</button>
+    <div><div class="eyebrow">Abschlusstest · Thema ${esc(l.thema)}</div>
+      <h1 style="font-size:20px">${esc(l.titel)}</h1>
+      <div class="meta">${t.anzahl} Fragen · bestanden ab ${t.bestehen} richtigen</div></div>
+    ${t.fragen.map((q, n) => `<div class="card lk-tf" style="cursor:default;display:block" data-q="${esc(q.id)}">
+      <div class="eyebrow">Frage ${n + 1} von ${t.anzahl}</div>
+      <div class="lk-frage-text">${esc(q.frage)}</div>
+      ${q.bild ? `<img src="${esc(LK_BASIS + q.bild)}" alt="" style="max-width:100%;border-radius:10px;margin:6px 0">` : ""}
+      ${q.antworten.map((x, i) => `<button class="lk-antwort" data-i="${i}">${esc(x)}</button>`).join("")}</div>`).join("")}
+    <button class="btn-primary" id="lkAbgabe" style="width:100%;margin-top:6px">Test abgeben</button>`;
+  main.scrollTop = 0;
+  document.querySelectorAll(".lk-tf").forEach(k => k.querySelectorAll(".lk-antwort").forEach(b => b.onclick = () => {
+    antworten[k.dataset.q] = Number(b.dataset.i);
+    k.querySelectorAll(".lk-antwort").forEach(x => x.classList.toggle("gewaehlt", x === b));
+  }));
+  document.getElementById("lkAbgabe").onclick = async () => {
+    const offen = t.fragen.filter(q => antworten[q.id] == null).length;
+    if (offen && !confirm(offen === 1 ? "Eine Frage ist noch offen. Trotzdem abgeben?" : offen + " Fragen sind noch offen. Trotzdem abgeben?")) return;
+    const knopf = document.getElementById("lkAbgabe");
+    knopf.disabled = true;
+    let e;
+    try { e = await lkPost("test/abgabe", { id: l.kennung, test_id: t.test_id, antworten }); }
+    catch (err) { knopf.disabled = false; alert(err.message); return; }
+    lkTestErgebnis(l, e);
+  };
+}
+function lkTestErgebnis(l, e) {
+  main.innerHTML = `
+    <button class="btn-ghost" onclick="renderLektionen()">← Alle Lektionen</button>
+    <div class="card lk-ergebnis ${e.bestanden ? "gut" : "schlecht"}" style="cursor:default;display:block">
+      <div class="eyebrow">Abschlusstest · Thema ${esc(l.thema)}</div>
+      <div style="font-size:26px;font-weight:800;margin:4px 0">${e.richtig} von ${e.anzahl} richtig</div>
+      <div style="font-weight:700">${e.bestanden ? "✓ Bestanden" : "✗ Nicht bestanden – " + e.bestehen + " richtige werden gebraucht."}</div>
+      ${e.abgeschlossen_am ? (e.bestanden
+        ? '<div class="sub" style="margin-top:4px">🎉 Lektion abgeschlossen.</div>'
+        : '<div class="sub" style="margin-top:4px">Die Lektion ist schon seit ' + esc(String(e.abgeschlossen_am).slice(0, 10).split("-").reverse().join(".")) + ' abgeschlossen – dieser Versuch ändert daran nichts.</div>') : ""}
+    </div>
+    ${e.falsch.length ? `<div class="eyebrow" style="margin-top:6px">Das war nicht richtig</div>
+      ${e.falsch.map(f => `<div class="card" style="cursor:default;display:block">
+        <div class="lk-frage-text">${esc(f.frage)}</div>
+        ${f.gegeben != null ? `<div class="lk-falsch" style="margin-top:4px">Deine Antwort: ${esc(f.antworten[f.gegeben])}</div>` : '<div class="lk-falsch" style="margin-top:4px">Nicht beantwortet</div>'}
+        <div class="lk-richtig">Richtig: ${esc(f.antworten[f.richtig])}</div>
+        <div class="lk-erkl">${esc(f.erklaerung)}</div></div>`).join("")}` : ""}
+    ${!e.bestanden && e.empfohlene_kapitel.length ? `<div class="eyebrow" style="margin-top:6px">Schau dir diese Kapitel noch einmal an</div>
+      ${e.empfohlene_kapitel.map(k => `<div class="lk-kapitel" onclick="renderLektion('${esc(l.kennung)}', ${Number(k.start)})">
+        <span>▶</span><span style="flex:1">${esc(k.titel)}</span><span class="meta">${lkZeit(k.start)}</span></div>`).join("")}` : ""}
+    ${!e.bestanden ? `<button class="btn-primary" style="width:100%;margin-top:8px" onclick="lkNeuerVersuch('${esc(l.kennung)}')">Neuer Versuch (neue Fragen)</button>` : ""}`;
+  main.scrollTop = 0;
+}
+function lkNeuerVersuch(kennung) {
+  // lkTestStarten braucht nur Kennung, Titel und Thema - einmal frisch laden
+  (async () => {
+    try {
+      const d = await lkPost("lektion", { id: kennung });
+      lkAktiv = { l: d.lektion, v: { pause() {}, currentTime: 0, playbackRate: 1 }, uhr: null, gespielt: 0,
+        sichtbarkeit() {}, weg() {}, taste() {} };
+      lkTestStarten();
+    } catch (e) { lkAktiv = null; alert(e.message); }
+  })();
 }
 
 // ── Rechtliches und Quellen ──────────────────────────────────

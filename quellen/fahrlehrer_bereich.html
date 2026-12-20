@@ -234,6 +234,12 @@ function zusatzGewaehlt(prefix){
   const z=document.getElementById(prefix+"Zusatz"), zz=document.getElementById(prefix+"ZusatzZeile");
   return !!(z&&z.checked&&zz&&zz.style.display!=="none");
 }
+// 17.12.2026 (7TF): vom Buero vorgemerkte Zusatzstunde - der Haken ist vorbelegt. Nimmt der
+// Fahrlehrer ihn heraus, geht das ausdruecklich an den Server (Protokoll, im Manager sichtbar).
+function zusatzEntfernt(prefix){
+  const z=document.getElementById(prefix+"Zusatz"), zz=document.getElementById(prefix+"ZusatzZeile");
+  return prefix==="s"&&!!(AKT_STUNDE&&AKT_STUNDE.paket_zusatz)&&!!(z&&!z.checked&&zz&&zz.style.display!=="none");
+}
 // 18.11.2026 (Benjamin): FL-Wuensche (A): "Kontostand nach dieser Stunde" unter dem Preis.
 // Der Server rechnet (Saldo der Kartei minus diese Stunde, falls noch nicht
 // gebucht); kommt nichts (fremder Schueler, alter Server), bleibt die Zeile leer.
@@ -261,6 +267,7 @@ function preisLader(prefix, werte){
     const anfrage={fl:FL,schueler_id:w.schueler_id,art:w.art,dauer:w.dauer,konto_feld:1};
     // 26.10.2026: 7-Tage-Fuchs - Schalter "Zusatzstunde" geht mit in die Vorschau.
     if(zusatzGewaehlt(prefix))anfrage.zusatzstunde=true;
+    else if(zusatzEntfernt(prefix))anfrage.zusatz_aus=true;
     if(w.fahrzeug_id!==undefined)anfrage.fahrzeug_id=w.fahrzeug_id;
     // 08.10.2026: Preis nach der Klasse DIESER Stunde - gewaehlte Klasse bzw.
     // die am Termin. Ohne Angabe gilt wie bisher die Hauptklasse.
@@ -917,6 +924,7 @@ async function ladeKonto(nummer){
   if(!d||!d.ok){el.innerHTML=fehlerKasten(FEHLERTEXT||"Die Schülerdaten konnten nicht geladen werden.");return;}
   AKTE=d; AKTE.nummer=AKTE.nummer||nummer;
   zeichneAkte();
+  akteLektionenLaden(AKTE.nummer);   // 19.12.2026
 }
 function akteAlle(){AKTE_ALLE=!AKTE_ALLE;zeichneAkte();}
 
@@ -995,6 +1003,39 @@ function akteGefahrenHtml(liste, z){
 // im Bot (theorie_lernen.py), hier wird nur gezeigt. Fehlt der Wert - alte
 // Server-Fassung, Lernbereich aus oder noch nie benutzt - faellt die Karte
 // einfach weg; die Akte muss auch ohne sie vollstaendig sein.
+// 19.12.2026: Theorie-Lektionen (digital) - nur ansehen. Kommt direkt vom Manager
+// (lektionen/fl-stand); faellt er aus, fehlt nur diese Karte.
+function akteLektionenHtml(d){
+  if(!d||!d.ok)return "";
+  const z=d.zeilen||[];
+  const kopf=`<div class="eyebrow">🎬 Theorie-Lektionen (digital)</div>`;
+  if(!z.length)return `<div class="card" style="cursor:default;display:block">${kopf}
+    <div class="sub" style="margin-top:4px">Noch keine digitale Lektion begonnen.</div></div>`;
+  const de2=t=>t?String(t).slice(0,10).split("-").reverse().join("."):"–";
+  return `<div class="card" style="cursor:default;display:block">${kopf}
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px">
+      <tr style="text-align:left;color:var(--gray,#6A6A6A)"><th>Lektion</th><th>gesehen</th><th>Fragen</th><th>Test</th><th>fertig</th></tr>
+      ${z.map(r=>`<tr style="border-top:1px solid var(--line,#e6ded7)">
+        <td style="padding:4px 4px 4px 0"><b>${esc(r.thema)}</b> ${esc(r.titel)}</td>
+        <td>${Math.round(r.gesehen_pct)} %</td>
+        <td>${r.fragen_beantwortet}/${r.fragen_gesamt}</td>
+        <td>${r.test_bester?`${r.test_bester.richtig}/${r.test_bester.anzahl} ${r.test_bester.bestanden?"✓":"✗"}`:"–"}</td>
+        <td>${r.abgeschlossen_am?"✓ "+de2(r.abgeschlossen_am):"–"}</td></tr>`).join("")}
+    </table>
+    <div class="meta" style="font-size:11px;margin-top:5px">${d.zaehlt_als_theorie?"Abgeschlossene Lektionen zählen als Theorie-Teilnahme.":"Zählt nicht als Theorie-Teilnahme."} Interner Lernnachweis.</div></div>`;
+}
+async function akteLektionenLaden(nummer){
+  const ziel=AKTE;
+  let d=null;
+  try{
+    const r=await fetch(API+"lektionen/fl-stand",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:TOKEN,nummer})});
+    d=await r.json();
+  }catch(e){d=null;}
+  if(AKTE!==ziel||!AKTE)return;
+  AKTE.lektionen=d;
+  const el=document.getElementById("akteLektionen");
+  if(el)el.innerHTML=akteLektionenHtml(d);
+}
 function akteTheorieHtml(l){
   if(!l||!l.verfuegbar)return "";
   if(!l.begonnen){
@@ -1182,6 +1223,7 @@ function zeichneAkte(){
     ${akteInfosHtml(AKTE.infos)}
     ${akteNotizenHtml(AKTE.notizen)}
     ${akteTheorieHtml(AKTE.theorie_lernstand)}
+    <div id="akteLektionen">${akteLektionenHtml(AKTE.lektionen)}</div>
     ${akteKommendHtml(AKTE.kommend)}
     ${akteGefahrenHtml(AKTE.gefahren, AKTE.zusammenfassung)}
     ${akteAdresseHtml(AKTE.adresse)}
@@ -3115,7 +3157,7 @@ function signStunde(id){
     <div class="meta" id="sPreisHinweis" style="margin-top:-4px;color:#B26A00"></div>
     <div id="sKonto" style="margin-top:-2px"></div>
     <label id="sZusatzZeile" style="display:none;gap:9px;align-items:center;font-size:14px;margin-top:-2px">
-      <input type="checkbox" id="sZusatz" style="width:20px;height:20px"> Zusatzstunde (nicht aus dem Paket) – wird berechnet</label>
+      <input type="checkbox" id="sZusatz" style="width:20px;height:20px"${s.paket_zusatz?" checked":""}> Zusatzstunde (nicht aus dem Paket) – wird berechnet${s.paket_zusatz?' <b style="color:#B26A00">(vorgemerkt)</b>':""}</label>
     <div id="sSchuld"></div>
     <div id="sNachweis"></div>
     <div class="secttitel" style="font-size:15px;margin-top:8px">Unterschrift des Schülers</div>
@@ -3187,7 +3229,7 @@ async function stundeBestaetigen(){
     klasse:SK_WAHL["sKlasse"]||"",
     fahrzeug_id:AKT_STUNDE.fahrzeug_id||null,
     ...(art==="praktische_pruefung"&&NACHWEIS_GEZEIGT["sNachweis"]?{nachweis_bestaetigt:true}:{}),
-    ...(zusatzGewaehlt("s")?{zusatzstunde:true}:{})});
+    ...(zusatzGewaehlt("s")?{zusatzstunde:true}:(zusatzEntfernt("s")?{zusatz_entfernt:true}:{}))});
   btn.textContent=alt;btn.disabled=false;
   if(d&&d.ok){toast("Fahrstunde gebucht ✓");const s=AKT_STUNDE;AKT_STUNDE=null;
     // Unterschrieben wird VOR der Fahrt - das Prüfungsergebnis steht erst danach
@@ -3796,7 +3838,7 @@ let PA_PDFJS=null;
 function paPdfjs(){
   if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
   if(!PA_PDFJS)PA_PDFJS=new Promise((ok,no)=>{
-    const s=document.createElement("script");s.src=PA_BASIS+"/api/pa-app/pdfjs/pdf.min.js";
+    const s=document.createElement("script");s.src=PA_BASIS+"/api/pa-app/pdfjs/pdf.min.js?v=3876";
     s.onload=()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc=PA_BASIS+"/api/pa-app/pdfjs/pdf.worker.min.js";ok(window.pdfjsLib);};
     s.onerror=()=>{PA_PDFJS=null;no(new Error("Die Anzeige konnte nicht geladen werden."));};
     document.head.appendChild(s);
