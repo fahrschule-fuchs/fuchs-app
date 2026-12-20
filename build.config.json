@@ -77,7 +77,7 @@
         "Theorie-Lektionen: Frage unter dem Video (1.19)": "function lkBlockZeigen(",
         "Theorie-Lektionen: Abschlusstest (1.19)": "async function lkTestStarten(",
         "Theorie-Lektionen: absolute Adresse in der App (1.19)": "const LK_BASIS = ",
-        "Zwei Lern-Kacheln: Theorie-Lektionen + Pruefungsfragen (1.20)": "amtliche Fragen\", \"renderLernbereich()\"",
+        "Zwei Lern-Kacheln: Online-Theorie + Theoriefragen (1.20)": "\"Online-Theorie\", \"Lektionen mit Video & Test\"",
         "Lernen = Theorie-Lektionen (1.20)": "function lkListeHTML(",
         "Ruecksprung in den Reiter Lernen (1.20)": "function lkZurListe()",
         "Lektionsstand auf der Startseite (1.20)": "function sdLektionenHTML("
