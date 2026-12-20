@@ -1018,8 +1018,8 @@ function renderHomeAlt() {
     <input type="file" id="bildInput" accept="image/*" style="display:none;">
     ${token ? `<div id="kontoSlot">${kontoKarteHTML()}</div>` : ""}
     ${token ? `<div id="theorieSlot">${theorieKarteHTML()}</div>` : ""}
-    ${(token ? (lkHatLektionen(), "") : "")}<div class="card" onclick="waehleTab('mediathek','Lernen')">
-      <div class="eyebrow">Lernen</div>
+    ${(token ? (lkHatLektionen(), "") : "")}<div class="card" onclick="waehleTab('mediathek','Theorie')">
+      <div class="eyebrow">Online-Theorie</div>
       <div id="lkHomeZahl" style="font-size:17px; font-weight:700; color:var(--dark); margin-top:4px;">${esc(lkZaehlText())}</div>
       <div class="bar" style="margin-top:10px;"><div id="lkHomeBalken" style="width:${lkZaehlProzent()}%"></div></div>
       <div style="font-size:13px; color:var(--orange); font-weight:600; margin-top:10px;">Weiterlernen →</div>
@@ -1052,7 +1052,7 @@ function renderHomeAlt() {
         <div style="font-size:12px; color:var(--gray);">dein Fahr-Fortschritt</div>
       </div>
     </div>
-    <div class="hint">ℹ️ Die Theorie-Lektionen sind eine <b>Ergänzung</b> und ersetzen nicht den Pflicht-Theorieunterricht in deiner Filiale.</div>`;
+    <div class="hint">ℹ️ Die Online-Theorie ist eine <b>Ergänzung</b> und ersetzt nicht den Pflicht-Theorieunterricht in deiner Filiale.</div>`;
   const bi = document.getElementById("bildInput");
   if (bi) bi.onchange = bildGewaehlt;
   if (token) { ladeKonto(); ladeTheorie(); }
@@ -1724,9 +1724,9 @@ function sdLektionenHTML(d) {
   if (!(typeof lkHatLektionen === "function" && lkHatLektionen())) return "";
   const z = lkZaehlung();
   if (!z || !z.gesamt) return "";
-  return `<div class="sd-karte" id="sdLektionen" onclick="waehleTab('mediathek','Lernen')" style="cursor:pointer;">
+  return `<div class="sd-karte" id="sdLektionen" onclick="waehleTab('mediathek','Theorie')" style="cursor:pointer;">
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;">
-        <div class="sd-eyebrow">Theorie-Lektionen</div>
+        <div class="sd-eyebrow">Online-Theorie</div>
         <div style="font-size:13px;font-weight:800;color:var(--orange);white-space:nowrap;">${z.fertig}/${z.gesamt}</div>
       </div>
       <div class="sd-gross" style="font-size:17px;">${esc(lkZaehlText())}</div>
@@ -1801,10 +1801,11 @@ function sdWeitereHTML(d) {
   const felder = [
     ["dokumente", "Dokumente", "senden & empfangen", "renderDokumente()"],
     ["kontakt", "Kontakt", "Fahrlehrer & Büro", "renderKontakt()"],
-    // 1.20 (Benjamin 20.12.2026): zwei Lern-Kacheln nebeneinander - Lektionen
-    // fuehren in den Reiter "Lernen", die amtlichen Fragen in den Lernbereich.
-    ["lektionen", "Theorie-Lektionen", "Video & Test", "waehleTab('mediathek','Lernen')"],
-    ["theorielernen", "Prüfungsfragen üben", "amtliche Fragen", "renderLernbereich()"],
+    // 1.20 (Benjamin 20.12.2026): genau zwei Lern-Kacheln, eindeutig benannt -
+    // "Online-Theorie" (Lektionsliste = Reiter "Theorie") und "Theoriefragen ueben"
+    // (amtliche Pruefungsfragen im Lernbereich).
+    ["lektionen", "Online-Theorie", "Lektionen mit Video & Test", "waehleTab('mediathek','Theorie')"],
+    ["theorielernen", "Theoriefragen üben", "Amtliche Prüfungsfragen", "renderLernbereich()"],
     ["theorieplan", "Theorieplan", "alle Termine", "renderTheorie()"],
     ["freietermine", "Freie Termine", sdFreiAnzahl(d)
       ? (sdFreiAnzahl(d) === 1 ? "1 Termin frei" : sdFreiAnzahl(d) + " Termine frei")
@@ -2582,27 +2583,19 @@ async function dokOeffnen(id) {
 
 // ── Lernen (Reiter unten rechts) ─────────────────────────────
 // 20.12.2026 (1.20, Benjamin): "Lernen" zeigt nur noch die Theorie-Lektionen (dieselbe
-// Liste und Reihenfolge wie die Kachel "Theorie-Lektionen": 1-12, dann B1, B2), dazu
-// "Amtliche Pruefungsfragen ueben" und den Hinweis. Die alten Kurzvideos (Mediathek)
+// Reiter "Theorie" = Seite "Online-Theorie" (1.20): Lektionen 1-12, dann B1, B2
+// (nur Klasse B - das entscheidet der Server) und der Ergaenzungs-Hinweis. Die
+// amtlichen Fragen haben ihre eigene Kachel "Theoriefragen ueben". Die alten Kurzvideos (Mediathek)
 // werden nicht mehr angezeigt; Dateien und Seh-Fortschritt bleiben auf dem Server.
 async function renderListe() {
   if (typeof lkSchliessen === "function") lkSchliessen();
   aktiv = null;
   lkHerkunft = "lernen";
   main.innerHTML = `
-    <h1 style="margin-bottom:2px;">Lernen</h1>
-    <div class="meta" id="lrnStand" style="margin-top:0;">Theorie-Lektionen werden geladen …</div>
-    <div class="sd-karte" style="border-color:var(--orange); cursor:pointer;"
-         onclick="renderLernbereich()">
-      <div class="sd-eyebrow">Theorie lernen</div>
-      <div class="sd-gross">Amtliche Prüfungsfragen üben</div>
-      <div class="sd-meta">Nach Sachgebiet üben, falsche Fragen wiederholen,
-        Prüfung simulieren – dein Stand wird gespeichert.</div>
-      <div style="font-size:13px; color:var(--orange); font-weight:700; margin-top:8px;">
-        Jetzt üben →</div>
-    </div>
-    <div id="lkListe" style="margin-top:4px;"><div class="meta">Lädt …</div></div>
-    <div class="hint">ℹ️ Ergänzung – ersetzt nicht den Pflicht-Theorieunterricht in deiner Filiale.</div>`;
+    <h1 style="margin-bottom:2px;">Online-Theorie</h1>
+    <div class="meta" id="lrnStand" style="margin-top:0;">Lektionen werden geladen …</div>
+    <div class="hint" style="margin-top:10px;">ℹ️ Ergänzung – ersetzt nicht den Pflicht-Theorieunterricht in deiner Filiale.</div>
+    <div id="lkListe" style="margin-top:4px;"><div class="meta">Lädt …</div></div>`;
   main.scrollTop = 0;
   await lkListeLaden();
   if (lkHerkunft !== "lernen") return;
@@ -2611,8 +2604,8 @@ async function renderListe() {
   if (!lkStatus.sichtbar || !lkStatus.lektionen.length) {
     if (st) st.textContent = "Video mit Fragen – danach ein kurzer Abschlusstest.";
     el.innerHTML = `<div class="card" style="cursor:default">${token
-      ? "Die Theorie-Lektionen erscheinen hier, sobald sie für dich freigeschaltet sind."
-      : "Melde dich in der App an, um die Theorie-Lektionen zu sehen."}</div>`;
+      ? "Die Online-Theorie erscheint hier, sobald sie für dich freigeschaltet ist."
+      : "Melde dich in der App an, um die Online-Theorie zu sehen."}</div>`;
     return;
   }
   if (st) st.textContent = lkZaehlText();
@@ -2765,7 +2758,7 @@ async function renderLektionen() {
   aktiv = null;
   lkHerkunft = "kachel";
   main.innerHTML = `<button class="btn-ghost" onclick="renderHome()">← Start</button>
-    <h1 style="margin-bottom:2px;">Theorie-Lektionen</h1>
+    <h1 style="margin-bottom:2px;">Online-Theorie</h1>
     <div class="meta" style="margin-top:0;">Video mit Fragen – danach ein kurzer Abschlusstest.</div>
     <div id="lkListe"><div class="meta">Lädt …</div></div>`;
   main.scrollTop = 0;
@@ -2812,7 +2805,7 @@ function lkZaehlung() {
 }
 function lkZaehlText() {
   const z = lkZaehlung();
-  if (!z || !z.gesamt) return "Theorie-Lektionen & Prüfungsfragen";
+  if (!z || !z.gesamt) return "Online-Theorie";
   return z.fertig + " von " + z.gesamt + (z.gesamt === 1 ? " Lektion" : " Lektionen") + " abgeschlossen";
 }
 function lkZaehlProzent() {
@@ -2838,14 +2831,14 @@ function lkSchliessen() {
 async function renderLektion(kennung, startBei) {
   lkSchliessen();
   aktiv = null;
-  main.innerHTML = '<button class="btn-ghost" onclick="lkZurListe()">← Alle Lektionen</button><div class="meta">Lädt …</div>';
+  main.innerHTML = '<button class="btn-ghost" onclick="lkZurListe()">← Online-Theorie</button><div class="meta">Lädt …</div>';
   let d;
   try { d = await lkPost("lektion", { id: kennung }); }
-  catch (e) { main.innerHTML = `<button class="btn-ghost" onclick="lkZurListe()">← Alle Lektionen</button><div class="card" style="cursor:default">${esc(e.message)}</div>`; return; }
+  catch (e) { main.innerHTML = `<button class="btn-ghost" onclick="lkZurListe()">← Online-Theorie</button><div class="card" style="cursor:default">${esc(e.message)}</div>`; return; }
   const l = d.lektion, st = d.stand, r = st.regeln;
   const tempi = [1, 1.1, 1.25, 1.5, 1.75, 2].filter(x => x <= r.max_tempo + 1e-9);
   main.innerHTML = `
-    <button class="btn-ghost" onclick="lkZurListe()">← Alle Lektionen</button>
+    <button class="btn-ghost" onclick="lkZurListe()">← Online-Theorie</button>
     <div><div class="eyebrow">Thema ${esc(l.thema)}</div>
       <h1 style="font-size:20px; line-height:1.3;">${esc(l.titel)}</h1></div>
     <div class="lk-rahmen" id="lkRahmen">
@@ -3184,7 +3177,7 @@ async function lkTestStarten() {
 }
 function lkTestErgebnis(l, e) {
   main.innerHTML = `
-    <button class="btn-ghost" onclick="lkZurListe()">← Alle Lektionen</button>
+    <button class="btn-ghost" onclick="lkZurListe()">← Online-Theorie</button>
     <div class="card lk-ergebnis ${e.bestanden ? "gut" : "schlecht"}" style="cursor:default;display:block">
       <div class="eyebrow">Abschlusstest · Thema ${esc(l.thema)}</div>
       <div style="font-size:26px;font-weight:800;margin:4px 0">${e.richtig} von ${e.anzahl} richtig</div>
@@ -3238,7 +3231,7 @@ function renderRecht() {
       <div class="rc-quelle">Quelle der Verkehrszeichen und Verkehrseinrichtungen:<br>
         <b>TÜV | DEKRA arge tp 21</b></div>
       <div class="sd-meta">Die amtlichen Prüfungsaufgaben, Verkehrszeichen, Abbildungen und
-        Filme im Bereich „Theorie lernen“ werden mit Lizenz der
+        Filme im Bereich „Theoriefragen üben“ werden mit Lizenz der
         TÜV | DEKRA arge tp 21 GmbH, Dresden, verwendet. Der Fragenkatalog ist die
         amtliche Ausgabe 2004 im Stand des Verkehrsblatts 19/2024.</div>
     </div>
@@ -3388,7 +3381,7 @@ async function renderLernbereich() {
   lbSitzung = null;
   lbErgebnis = null;
   const meine = ++lbAnsicht;
-  const kopf = lbKopf("Theorie lernen", "waehleTab('home','Start')");
+  const kopf = lbKopf("Theoriefragen üben", "waehleTab('home','Start')");
   if (!lbStand) lbWarten(kopf);
   const d = await lbRuf("uebersicht");
   if (meine !== lbAnsicht) {
@@ -6331,7 +6324,7 @@ const TABS = [
   { id: "ausbildung", label: "Fortschritt", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 20V12"/><path d="M10 20V5"/><path d="M16 20v-6"/><path d="M22 20H2"/></svg>' },
   { id: "fahrstunden", label: "Fahrstunden", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16.5h16v-3l-1.7-4.2A2 2 0 0 0 16.4 8H7.6a2 2 0 0 0-1.9 1.3L4 13.5z"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/></svg>' },
   { id: "chat", label: "Chat", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a7.5 7.5 0 0 1-7.5 7.5H8L4 22v-4.2A7.5 7.5 0 0 1 12.5 4.5 7.5 7.5 0 0 1 20 12z"/></svg>' },
-  { id: "mediathek", label: "Lernen", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8 4.5 4 5v13c4-.5 6.5 0 8 1.5"/><path d="M12 6.5C13.5 5 16 4.5 20 5v13c-4-.5-6.5 0-8 1.5"/><path d="M12 6.5v13"/></svg>' },
+  { id: "mediathek", label: "Theorie", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5 8 4.5 4 5v13c4-.5 6.5 0 8 1.5"/><path d="M12 6.5C13.5 5 16 4.5 20 5v13c-4-.5-6.5 0-8 1.5"/><path d="M12 6.5v13"/></svg>' },
 ];
 // ── Fahrsimulator: Paket kaufen, Simulatorstunden buchen und absagen ──
 // (Klaus, 25.11.2026) Alle Regeln prueft der Server; hier wird nur gezeigt.
