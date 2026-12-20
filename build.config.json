@@ -77,7 +77,14 @@
         "Theorie-Lektionen: Frage unter dem Video (1.19)": "function lkBlockZeigen(",
         "Theorie-Lektionen: Abschlusstest (1.19)": "async function lkTestStarten(",
         "Theorie-Lektionen: absolute Adresse in der App (1.19)": "const LK_BASIS = ",
-        "Theorie-Lektionen: Kachel nur bei Freischaltung (1.19)": "lkHatLektionen()) felder.push([\"lektionen\""
+        "Theorie-Lektionen: Kachel nur bei Freischaltung (1.19)": "lkHatLektionen()) felder.push([\"lektionen\"",
+        "Lernen = Theorie-Lektionen (1.20)": "function lkListeHTML(",
+        "Ruecksprung in den Reiter Lernen (1.20)": "function lkZurListe()",
+        "Lektionsstand auf der Startseite (1.20)": "function sdLektionenHTML("
+      },
+      "markenVerboten": {
+        "_hinweis": "Darf NICHT mehr im gebauten www/index.html stehen (1.20: alte Kurzvideo-Liste ausgeblendet).",
+        "Alte Rueckfall-Liste der Kurzvideos (bis 1.19)": "Theorievideo_01_Persoenliche-Voraussetzungen_Pilot.mp4"
       },
       "markenNative": {
         "_hinweis": "Muss in www/fuchs-native.js stehen.",
