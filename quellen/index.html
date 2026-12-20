@@ -556,10 +556,14 @@
   .sd-zeile{display:flex;align-items:center;gap:11px;padding:12px 14px;border-radius:14px;
     margin-top:12px;background:#fff;border:1px solid var(--line);cursor:pointer;}
   .sd-zeile b{font-size:14.5px;color:var(--dark);}
-  .sd-raster{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+  .sd-raster{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px;}
   .sd-feld{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px;
     cursor:pointer;display:flex;align-items:center;gap:11px;}
   .sd-feld.breit{grid-column:1 / -1;}
+  /* 1.20: Sehr schmale Geraete (iPhone SE 1. Gen., 320 px) - Kacheln
+     blieben breiter als der Bildschirm. Spalten duerfen schrumpfen,
+     lange Woerter werden getrennt. */
+  .sd-feld > div:last-child{min-width:0;overflow-wrap:anywhere;hyphens:auto;}
   /* Knoepfe der Fahrstunden-Anfrage. Als Klasse statt als Stil an jedem
      einzelnen Knopf - so laesst sich ein Tipp umfaerben, ohne die ganze
      Seite neu zu bauen (und ohne dass sie nach oben springt). */
@@ -575,6 +579,10 @@
   .sd-feld .sd-sym svg{width:19px;height:19px;display:block;}
   .sd-feld b{display:block;font-size:14px;color:var(--dark);}
   .sd-feld span{font-size:12px;color:var(--gray);}
+  @media (max-width:359px){
+    .sd-feld{padding:10px;gap:8px;}
+    .sd-feld .sd-sym{width:28px;height:28px;}
+  }
   .sd-platzhalter{background:#fff;border:1px solid var(--line);border-radius:16px;
     margin-top:12px;height:96px;position:relative;overflow:hidden;}
   .sd-platzhalter::after{content:"";position:absolute;inset:0;
