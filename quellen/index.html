@@ -1801,16 +1801,19 @@ function sdWeitereHTML(d) {
   const felder = [
     ["dokumente", "Dokumente", "senden & empfangen", "renderDokumente()"],
     ["kontakt", "Kontakt", "Fahrlehrer & Büro", "renderKontakt()"],
+    // 1.20 (Benjamin 20.12.2026): zwei Lern-Kacheln nebeneinander - Lektionen
+    // fuehren in den Reiter "Lernen", die amtlichen Fragen in den Lernbereich.
+    ["lektionen", "Theorie-Lektionen", "Video & Test", "waehleTab('mediathek','Lernen')"],
+    ["theorielernen", "Prüfungsfragen üben", "amtliche Fragen", "renderLernbereich()"],
     ["theorieplan", "Theorieplan", "alle Termine", "renderTheorie()"],
-    ["theorielernen", "Theorie lernen", "Fragen üben", "renderLernbereich()"],
-    ["lernen", "Lernen", "Lektionen & Fragen", "waehleTab('mediathek','Lernen')"],
     ["freietermine", "Freie Termine", sdFreiAnzahl(d)
       ? (sdFreiAnzahl(d) === 1 ? "1 Termin frei" : sdFreiAnzahl(d) + " Termine frei")
       : "selbst buchen", "waehleTab('fahrstunden','Fahrstunden','frei')"],
   ];
   if (d && d.kurse_aktiv) felder.push(["erstehilfe", "Erste-Hilfe-Kurs", "Termin buchen", "renderKurse()"]);
-  // 19.12.2026: Theorie-Lektionen - nur wenn fuer diesen Zugang freigeschaltet (Einstellung der Leitung)
-  if (typeof lkHatLektionen === "function" && lkHatLektionen()) felder.push(["lektionen", "Theorie-Lektionen", "Video & Test", "renderLektionen()"]);
+  // Lektionsstand laden (fuer die Karte oben); die Kachel steht seit 1.20 immer da -
+  // ohne Freischaltung zeigt der Reiter "Lernen" einen kurzen Hinweis.
+  if (typeof lkHatLektionen === "function") lkHatLektionen();
   // 25.11.2026: Fahrsimulator - nur fuer berechtigte Karteien (nicht 7-Tage-Fuchs)
   if (d && d.simulator && d.simulator.karte) felder.push(["simulator", "Fahrsimulator", d.simulator.offen ? d.simulator.offen + " Einheiten offen" : "Paket & Termine", "renderSimulator()"]);
   // Bleibt am Ende eine Kachel allein uebrig, nimmt sie die ganze Breite -
@@ -2749,8 +2752,8 @@ async function lkListeLaden() {
   const hz = document.getElementById("lkHomeZahl"), hb = document.getElementById("lkHomeBalken");
   if (hz) hz.textContent = lkZaehlText();
   if (hb) hb.style.width = lkZaehlProzent() + "%";
-  // Kachel auf der Startseite nachreichen, falls die Startseite schon steht
-  if (lkStatus.sichtbar && document.querySelector(".sd-raster") && !document.querySelector('.sd-feld[onclick^="renderLektionen"]')) {
+  // Lektionsstand-Karte auf der Startseite nachreichen, falls die Startseite schon steht
+  if (lkStatus.sichtbar && lkStatus.lektionen.length && document.querySelector(".sd-raster") && !document.getElementById("sdLektionen")) {
     try { if (typeof renderHome === "function" && !lkAktiv) renderHome(); } catch (e) {}
   }
   return lkStatus;

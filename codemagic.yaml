@@ -82,6 +82,7 @@ workflows:
               "Lernen = Theorie-Lektionen (1.20)": "function lkListeHTML(",
               "Ruecksprung in den Reiter Lernen (1.20)": "function lkZurListe()",
               "Lektionsstand auf der Startseite (1.20)": "function sdLektionenHTML(",
+              "Zwei Lern-Kacheln: Theorie-Lektionen + Pruefungsfragen (1.20)": 'amtliche Fragen", "renderLernbereich()',
           }
           fehlt = [name for name, marke in noetig.items() if marke not in s]
           # 1.20: Die alte Rueckfall-Liste der Kurzvideos darf nicht mehr im Paket stecken
@@ -351,6 +352,7 @@ workflows:
               "Lernen = Theorie-Lektionen (1.20)": "function lkListeHTML(",
               "Ruecksprung in den Reiter Lernen (1.20)": "function lkZurListe()",
               "Lektionsstand auf der Startseite (1.20)": "function sdLektionenHTML(",
+              "Zwei Lern-Kacheln: Theorie-Lektionen + Pruefungsfragen (1.20)": 'amtliche Fragen", "renderLernbereich()',
           }
           fehlt = [name for name, marke in noetig.items() if marke not in s]
           # 1.20: Die alte Rueckfall-Liste der Kurzvideos darf nicht mehr im Paket stecken
@@ -490,7 +492,8 @@ workflows:
                     "async function renderLektionen()", "async function renderLektion(",
                     "function lkBlockZeigen(", "async function lkTestStarten(", "const LK_BASIS = ",
                     # 1.20: Reiter "Lernen" = Theorie-Lektionen, Lektionsstand auf der Startseite
-                    "function lkListeHTML(", "function lkZurListe()", "function sdLektionenHTML(")
+                    "function lkListeHTML(", "function lkZurListe()", "function sdLektionenHTML(",
+                    'amtliche Fragen", "renderLernbereich()')
           fehlt = [w for w in noetig if w not in h]
           if "Theorievideo_01_Persoenliche-Voraussetzungen_Pilot.mp4" in h:
               fehlt.append("ausgebaut, aber noch drin: alte Videoliste (1.20)")
