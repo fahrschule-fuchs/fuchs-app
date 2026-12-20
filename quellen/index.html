@@ -563,7 +563,9 @@
   /* 1.20: Sehr schmale Geraete (iPhone SE 1. Gen., 320 px) - Kacheln
      blieben breiter als der Bildschirm. Spalten duerfen schrumpfen,
      lange Woerter werden getrennt. */
-  .sd-feld > div:last-child{min-width:0;overflow-wrap:anywhere;hyphens:auto;}
+  /* Trennstellen setzt der Text selbst (\u00AD) - automatische Silbentrennung
+     trennte je nach Geraet falsch ("Theorief-ragen"). */
+  .sd-feld > div:last-child{min-width:0;overflow-wrap:anywhere;hyphens:manual;}
   /* Knoepfe der Fahrstunden-Anfrage. Als Klasse statt als Stil an jedem
      einzelnen Knopf - so laesst sich ein Tipp umfaerben, ohne die ganze
      Seite neu zu bauen (und ohne dass sie nach oben springt). */
@@ -1799,14 +1801,14 @@ const SD_SYM = {
 
 function sdWeitereHTML(d) {
   const felder = [
-    ["dokumente", "Dokumente", "senden & empfangen", "renderDokumente()"],
+    ["dokumente", "Doku\u00ADmente", "senden & empfangen", "renderDokumente()"],
     ["kontakt", "Kontakt", "Fahrlehrer & Büro", "renderKontakt()"],
     // 1.20 (Benjamin 20.12.2026): genau zwei Lern-Kacheln, eindeutig benannt -
     // "Online-Theorie" (Lektionsliste = Reiter "Theorie") und "Theoriefragen ueben"
     // (amtliche Pruefungsfragen im Lernbereich).
     ["lektionen", "Online-Theorie", "Lektionen mit Video & Test", "waehleTab('mediathek','Theorie')"],
-    ["theorielernen", "Theoriefragen üben", "Amtliche Prüfungsfragen", "renderLernbereich()"],
-    ["theorieplan", "Theorieplan", "alle Termine", "renderTheorie()"],
+    ["theorielernen", "Theorie\u00ADfragen üben", "Amtliche Prüfungs\u00ADfragen", "renderLernbereich()"],
+    ["theorieplan", "Theorie\u00ADplan", "alle Termine", "renderTheorie()"],
     ["freietermine", "Freie Termine", sdFreiAnzahl(d)
       ? (sdFreiAnzahl(d) === 1 ? "1 Termin frei" : sdFreiAnzahl(d) + " Termine frei")
       : "selbst buchen", "waehleTab('fahrstunden','Fahrstunden','frei')"],
@@ -1816,7 +1818,7 @@ function sdWeitereHTML(d) {
   // ohne Freischaltung zeigt der Reiter "Lernen" einen kurzen Hinweis.
   if (typeof lkHatLektionen === "function") lkHatLektionen();
   // 25.11.2026: Fahrsimulator - nur fuer berechtigte Karteien (nicht 7-Tage-Fuchs)
-  if (d && d.simulator && d.simulator.karte) felder.push(["simulator", "Fahrsimulator", d.simulator.offen ? d.simulator.offen + " Einheiten offen" : "Paket & Termine", "renderSimulator()"]);
+  if (d && d.simulator && d.simulator.karte) felder.push(["simulator", "Fahr\u00ADsimulator", d.simulator.offen ? d.simulator.offen + " Einheiten offen" : "Paket & Termine", "renderSimulator()"]);
   // Bleibt am Ende eine Kachel allein uebrig, nimmt sie die ganze Breite -
   // eine halbe Kachel neben einer Luecke sieht aus wie ein Fehler.
   const allein = felder.length % 2 === 1;
