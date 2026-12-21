@@ -84,6 +84,7 @@ workflows:
               "Lektionsstand auf der Startseite (1.20)": "function sdLektionenHTML(",
               # 1.21 (21.12.2026): Vollbild im Lektions-Player (Frage im Vollbild, Android-Zurueck)
               "Theorie-Lektionen: Vollbild (1.21)": "function lkVollbild(",
+              "Vollbild: Frage als Overlay ueber dem Video (1.21)": "body.lk-vollbild.lk-vb-frage .lk-rahmen video{object-position:left center;}",
               "Vollbild schliesst bei Android-Zurueck (1.21)": "lkVollbildZurueck()",
               "Zwei Lern-Kacheln: Online-Theorie + Theoriefragen (1.20)": '"Online-Theorie", "Lektionen mit Video & Test"',
           }
@@ -281,6 +282,9 @@ workflows:
       vars:
         VERSION_OFFSET: 100
         VERSION_NAME: "1.21"
+        # 1.21 (Nachtrag 23, Benjamin): versionCode fest auf 119 statt 100 + Build-Nummer.
+        # Fuer das naechste Release wieder entfernen oder hochsetzen.
+        VERSION_CODE: "119"
       node: 22
       java: 21
 
@@ -357,6 +361,7 @@ workflows:
               "Lektionsstand auf der Startseite (1.20)": "function sdLektionenHTML(",
               # 1.21 (21.12.2026): Vollbild im Lektions-Player (Frage im Vollbild, Android-Zurueck)
               "Theorie-Lektionen: Vollbild (1.21)": "function lkVollbild(",
+              "Vollbild: Frage als Overlay ueber dem Video (1.21)": "body.lk-vollbild.lk-vb-frage .lk-rahmen video{object-position:left center;}",
               "Vollbild schliesst bei Android-Zurueck (1.21)": "lkVollbildZurueck()",
               "Zwei Lern-Kacheln: Online-Theorie + Theoriefragen (1.20)": '"Online-Theorie", "Lektionen mit Video & Test"',
           }
@@ -415,7 +420,8 @@ workflows:
           p = "apps/schueler/android/app/build.gradle"
           s = open(p).read()
           offset = int(os.environ.get("VERSION_OFFSET", "100"))
-          nummer = offset + int(os.environ["BUILD_NUMBER"])
+          fest = os.environ.get("VERSION_CODE", "").strip()
+          nummer = int(fest) if fest else offset + int(os.environ["BUILD_NUMBER"])
           name = os.environ.get("VERSION_NAME", "1.1")
           s, n1 = re.subn(r"versionCode\s+\d+", "versionCode %d" % nummer, s, count=1)
           s, n2 = re.subn(r'versionName\s+"[^"]*"', 'versionName "%s"' % name, s, count=1)
@@ -520,6 +526,9 @@ workflows:
           print("versionCode im fertigen Paket:", nummer)
           if nummer <= grenze:
               raise SystemExit("ABBRUCH - versionCode %d ist zu niedrig" % nummer)
+          fest = os.environ.get("VERSION_CODE", "").strip()
+          if fest and nummer != int(fest):
+              raise SystemExit("ABBRUCH - versionCode %d statt vorgegeben %s" % (nummer, fest))
 
           # 3. Ist das Fuchs-Symbol drin und nicht das Standard-Symbol?
           symbole = [n for n in z.namelist() if n.endswith("mipmap-xxxhdpi-v4/ic_launcher.png")]
