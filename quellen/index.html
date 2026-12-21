@@ -308,6 +308,54 @@
   .lk-test.zu{opacity:.85;}
   .lk-ergebnis.gut{border-left:5px solid #2E9E5B;}
   .lk-ergebnis.schlecht{border-left:5px solid #D64545;}
+  /* 21.12.2026 (Benjamin, Nachtrag 22): Vollbild fuer den Lektions-Player. Eigener Layer per CSS
+     (iPhone kennt kein Element-Vollbild; das native Video-Vollbild zeigt unsere Fragen nicht).
+     Android/Rechner: zusaetzlich requestFullscreen + Querformat. Frage/"Bist du noch da?" liegen
+     im Vollbild NEBEN (quer) bzw. UNTER (hoch) dem Video - die Tafeln bleiben sichtbar. */
+  .lk-vb-knopf{position:absolute; right:8px; bottom:8px; width:40px; height:40px; border-radius:10px; border:none;
+    background:rgba(0,0,0,.55); color:#fff; font-size:22px; line-height:1; cursor:pointer; z-index:2; padding:0;
+    display:flex; align-items:center; justify-content:center; font-family:inherit;}
+  .lk-vb-leiste, .lk-vb-quer{display:none;}
+  body.lk-vollbild main{overflow:hidden;}
+  body.lk-vollbild #fuchsPushBtnBox, body.lk-vollbild #fuchsPushBtn, body.lk-vollbild #fuchsPushZuBtn, body.lk-vollbild #fuchsPushHint{display:none !important;}
+  body.lk-vollbild .lk-rahmen{position:fixed; inset:0; z-index:9000; border-radius:0; display:flex; align-items:center;
+    justify-content:center; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
+  body.lk-vollbild .lk-rahmen video{width:100%; height:100%; aspect-ratio:auto; object-fit:contain;}
+  body.lk-vollbild .lk-vb-knopf{display:none;}
+  body.lk-vollbild .lk-vb-leiste{display:flex; position:absolute; left:0; right:0; bottom:0; z-index:3; align-items:center; gap:8px;
+    padding:18px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+    background:linear-gradient(transparent, rgba(0,0,0,.75)); line-height:1.2; transition:opacity .25s;}
+  body.lk-vollbild .lk-vb-leiste.weg{opacity:0; pointer-events:none;}
+  .lk-vb-leiste button{flex:none; min-width:44px; height:44px; border-radius:22px; border:none; background:rgba(255,255,255,.16);
+    color:#fff; font-size:16px; font-weight:700; cursor:pointer; padding:0 10px; font-family:inherit;}
+  .lk-vb-leiste button.an{background:var(--orange);}
+  .lk-vb-leiste #lkVbPlay{background:var(--orange); font-size:17px;}
+  .lk-vb-leiste input[type=range]{flex:1; min-width:60px; accent-color:var(--orange); --lk-weit:0%;
+    background:linear-gradient(90deg, rgba(246,123,50,.45) var(--lk-weit), rgba(255,255,255,.18) var(--lk-weit)); border-radius:6px;}
+  .lk-vb-zeit{color:#fff; font-size:12.5px; font-variant-numeric:tabular-nums; white-space:nowrap;}
+  body.lk-vollbild .lk-vb-quer.zeigen{display:block; position:absolute; left:50%; top:calc(14px + env(safe-area-inset-top)); transform:translateX(-50%);
+    z-index:4; background:rgba(0,0,0,.72); color:#fff; border-radius:999px; padding:8px 16px; font-size:14px; line-height:1.3;
+    white-space:nowrap; pointer-events:none;}
+  body.lk-vollbild .lk-sperre{position:fixed; left:50%; top:calc(14px + env(safe-area-inset-top)); transform:translateX(-50%); z-index:9003; max-width:90vw;}
+  /* Frage im Vollbild */
+  body.lk-vollbild .lk-ueber{position:fixed; z-index:9002; overflow-y:auto; -webkit-overflow-scrolling:touch; background:#1A1A1A;
+    padding:12px calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) 12px;}
+  body.lk-vollbild .lk-frage{max-width:640px; margin:auto 0;}
+  body.lk-vollbild .lk-frage-text{font-size:19px;}
+  body.lk-vollbild .lk-antwort{font-size:17px; padding:13px 14px;}
+  body.lk-vollbild .lk-erkl{font-size:15.5px;}
+  body.lk-vollbild .lk-richtig, body.lk-vollbild .lk-falsch{font-size:17px;}
+  body.lk-vollbild .lk-ueber .btn-primary, body.lk-vollbild .lk-ueber .btn-ghost{min-height:48px; font-size:16px;}
+  @media (orientation:landscape){
+    body.lk-vollbild.lk-vb-frage .lk-rahmen{right:min(46vw, 460px);}
+    body.lk-vollbild .lk-ueber{top:0; right:0; bottom:0; width:min(46vw, 460px); padding-top:calc(12px + env(safe-area-inset-top));}
+  }
+  @media (orientation:portrait){
+    body.lk-vollbild.lk-vb-frage .lk-rahmen{bottom:auto; height:calc(min(56.25vw, 42vh) + env(safe-area-inset-top));}
+    body.lk-vollbild .lk-ueber{left:0; right:0; bottom:0; top:calc(min(56.25vw, 42vh) + env(safe-area-inset-top)); padding-left:calc(12px + env(safe-area-inset-left));}
+    body.lk-vollbild .lk-frage{margin:0 auto;}
+  }
+  body.lk-vollbild.lk-vb-frage .lk-vb-leiste{display:none;}
   .lb-dialog{position:fixed; inset:0; z-index:10010; background:rgba(0,0,0,.5); display:flex;
     align-items:center; justify-content:center; padding:16px;}
   .lb-dialog-karte{background:#fff; border-radius:18px; width:100%; max-width:420px; padding:18px;
@@ -2821,6 +2869,8 @@ function lkZurListe() { if (lkHerkunft === "kachel") renderLektionen(); else ren
 function lkSchliessen() {
   const a = lkAktiv;
   if (!a) return;
+  lkVollbild(false);
+  clearTimeout(a.tippUhr); clearTimeout(a.vbUhr);
   lkAktiv = null;
   try { a.v.pause(); } catch (e) {}
   clearInterval(a.uhr);
@@ -2846,6 +2896,16 @@ async function renderLektion(kennung, startBei) {
     <div class="lk-rahmen" id="lkRahmen">
       <video id="lkVideo" playsinline webkit-playsinline preload="metadata" disablepictureinpicture
         controlslist="nodownload noplaybackrate noremoteplayback nofullscreen" src="${esc(LK_BASIS + l.video)}"></video>
+      <button class="lk-vb-knopf" id="lkVbKnopf" aria-label="Vollbild">⛶</button>
+      <div class="lk-vb-quer" id="lkVbQuer">📱↻ Handy quer drehen für ein größeres Bild</div>
+      <div class="lk-vb-leiste" id="lkVbLeiste">
+        <button id="lkVbPlay" aria-label="Abspielen">▶</button>
+        <button id="lkVbZurueck" aria-label="10 Sekunden zurück">↺ 10</button>
+        <input type="range" id="lkVbSuche" min="0" max="${l.dauer_sek}" step="0.5" value="0" aria-label="Position">
+        <span class="lk-vb-zeit" id="lkVbZeit">0:00 / ${lkZeit(l.dauer_sek)}</span>
+        ${l.untertitel ? '<button id="lkVbUt" aria-label="Untertitel ein/aus" style="display:none">UT</button>' : ""}
+        <button id="lkVbZu" aria-label="Vollbild schließen">✕</button>
+      </div>
     </div>
     <div class="lk-ueber" id="lkUeber" style="display:none"></div>
     <div class="lk-leiste">
@@ -2906,19 +2966,35 @@ async function renderLektion(kennung, startBei) {
   });
   v.addEventListener("play", () => {
     if (a.frageOffen || a.anwesenheitOffen) { v.pause(); return; }
-    document.getElementById("lkPlay").textContent = "❚❚";
+    lkPlayKnoepfe("❚❚");
+    lkVbSteuerung(a);
   });
-  v.addEventListener("pause", () => { document.getElementById("lkPlay").textContent = "▶"; lkTaktSenden(a, "pause"); });
+  v.addEventListener("pause", () => { lkPlayKnoepfe("▶"); lkVbSteuerung(a); lkTaktSenden(a, "pause"); });
   v.addEventListener("ended", () => { lkTaktSenden(a, "ende"); });
   document.getElementById("lkPlay").onclick = () => { a.seitAnwesenheit = 0; if (v.paused) v.play().catch(() => {}); else v.pause(); };
-  v.addEventListener("click", () => { a.seitAnwesenheit = 0; if (v.paused) v.play().catch(() => {}); else v.pause(); });
-  const suche = document.getElementById("lkSuche");
-  suche.addEventListener("input", () => {
-    let ziel = Number(suche.value);
-    if (ziel > a.weiteste + 0.5) { ziel = a.weiteste; suche.value = String(ziel); lkSperreZeigen(); }
-    v.currentTime = ziel;
-    a.seitAnwesenheit = 0;
+  // Tippen aufs Video: einmal = Abspielen/Pause (im Vollbild bei ausgeblendeter Leiste erst die
+  // Leiste zeigen), zweimal kurz hintereinander = Vollbild an/aus.
+  v.addEventListener("click", () => {
+    const jetzt = Date.now();
+    if (a.tippZeit && jetzt - a.tippZeit < 320) { clearTimeout(a.tippUhr); a.tippZeit = 0; lkVollbild(); return; }
+    a.tippZeit = jetzt;
+    clearTimeout(a.tippUhr);
+    a.tippUhr = setTimeout(() => {
+      a.tippZeit = 0;
+      if (lkAktiv !== a) return;
+      const leiste = document.getElementById("lkVbLeiste");
+      if (document.body.classList.contains("lk-vollbild") && leiste && leiste.classList.contains("weg")) { lkVbSteuerung(a); return; }
+      a.seitAnwesenheit = 0; if (v.paused) v.play().catch(() => {}); else v.pause();
+    }, 280);
   });
+  const suche = document.getElementById("lkSuche");
+  suche.addEventListener("input", () => lkSuchen(a, suche));
+  const vbSuche = document.getElementById("lkVbSuche");
+  vbSuche.addEventListener("input", () => { lkSuchen(a, vbSuche); lkVbSteuerung(a); });
+  document.getElementById("lkVbKnopf").onclick = (ev) => { ev.stopPropagation(); lkVollbild(true); };
+  document.getElementById("lkVbZu").onclick = () => lkVollbild(false);
+  document.getElementById("lkVbPlay").onclick = () => { a.seitAnwesenheit = 0; if (v.paused) v.play().catch(() => {}); else v.pause(); };
+  document.getElementById("lkVbZurueck").onclick = () => { a.seitAnwesenheit = 0; v.currentTime = Math.max(0, v.currentTime - 10); lkVbSteuerung(a); };
   const tempo = document.getElementById("lkTempo");
   if (tempo) tempo.onchange = () => { v.playbackRate = Math.min(Number(tempo.value) || 1, r.max_tempo); };
   if (l.untertitel) lkUntertitel(a);
@@ -2945,6 +3021,8 @@ async function renderLektion(kennung, startBei) {
   // Netto-Uhr: zaehlt nur, solange das Video wirklich laeuft und die Seite sichtbar ist
   a.letzteMessung = performance.now();
   a.uhr = setInterval(() => {
+    // Seite gewechselt, waehrend das Vollbild offen war (z. B. Antippen einer Mitteilung) -> Vollbild zu
+    if (!a.v.isConnected && document.body.classList.contains("lk-vollbild")) lkVollbild(false);
     const jetzt = performance.now();
     const dt = Math.min(2, (jetzt - a.letzteMessung) / 1000);
     a.letzteMessung = jetzt;
@@ -2964,10 +3042,96 @@ function lkSperreZeigen() {
   clearTimeout(s._t); s._t = setTimeout(() => { s.style.display = "none"; }, 2600);
 }
 function lkLeisteAuffrischen(a) {
-  const s = document.getElementById("lkSuche"), z = document.getElementById("lkZeit");
-  if (s && document.activeElement !== s) s.value = String(a.v.currentTime);
-  if (s) s.style.setProperty("--lk-weit", Math.min(100, a.weiteste / a.l.dauer_sek * 100) + "%");
-  if (z) z.textContent = lkZeit(a.v.currentTime) + " / " + lkZeit(a.l.dauer_sek);
+  [["lkSuche", "lkZeit"], ["lkVbSuche", "lkVbZeit"]].forEach(([si, zi]) => {
+    const s = document.getElementById(si), z = document.getElementById(zi);
+    if (s && document.activeElement !== s) s.value = String(a.v.currentTime);
+    if (s) s.style.setProperty("--lk-weit", Math.min(100, a.weiteste / a.l.dauer_sek * 100) + "%");
+    if (z) z.textContent = lkZeit(a.v.currentTime) + " / " + lkZeit(a.l.dauer_sek);
+  });
+}
+// Suchleiste (unter dem Video und im Vollbild): Vorspul-Sperre wie bisher
+function lkSuchen(a, el) {
+  let ziel = Number(el.value);
+  if (ziel > a.weiteste + 0.5) { ziel = a.weiteste; el.value = String(ziel); lkSperreZeigen(); }
+  a.v.currentTime = ziel;
+  a.seitAnwesenheit = 0;
+}
+function lkPlayKnoepfe(t) {
+  ["lkPlay", "lkVbPlay"].forEach(id => { const b = document.getElementById(id); if (b) b.textContent = t; });
+}
+
+// ---------- Vollbild (Nachtrag 22, 21.12.2026) ----------
+// Immer ein eigener Layer per CSS (body.lk-vollbild). Wo es geht (Android, Rechner), dazu
+// das echte Vollbild der ganzen Seite - damit die Frage-Ebene mit im Vollbild liegt - und
+// Querformat. Das native iOS-Video-Vollbild wird bewusst NICHT benutzt (dort fehlen die Fragen).
+function lkStatusleiste(zeigen) {
+  try {
+    const sb = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.StatusBar;
+    if (sb) (zeigen ? sb.show() : sb.hide()).catch(() => {});
+  } catch (e) {}
+}
+function lkVollbild(an) {
+  const b = document.body;
+  const ist = b.classList.contains("lk-vollbild");
+  an = an == null ? !ist : !!an;
+  if (an === ist) return;
+  const a = lkAktiv;
+  if (an && !a) return;
+  b.classList.toggle("lk-vollbild", an);
+  b.classList.toggle("lk-vb-frage", an && !!a && !!(a.frageOffen || a.anwesenheitOffen));
+  const knopf = document.getElementById("lkVbKnopf");
+  if (an) {
+    lkStatusleiste(false);
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req && !document.fullscreenElement) {
+      try {
+        const p = req.call(el, { navigationUI: "hide" });
+        const quer = () => { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); } catch (e) {} };
+        if (p && p.then) p.then(quer).catch(() => {}); else quer();
+      } catch (e) {}
+    }
+    const q = document.getElementById("lkVbQuer");
+    if (q && window.matchMedia && window.matchMedia("(orientation: portrait)").matches) {
+      q.classList.add("zeigen");
+      clearTimeout(q._t); q._t = setTimeout(() => q.classList.remove("zeigen"), 3500);
+    }
+    lkVbSteuerung(a);
+  } else {
+    lkStatusleiste(true);
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+    const fe = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fe) { try { const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+    const q = document.getElementById("lkVbQuer");
+    if (q) q.classList.remove("zeigen");
+    if (a) clearTimeout(a.vbUhr);
+    if (a && (a.frageOffen || a.anwesenheitOffen)) lkBlockZeigen(document.getElementById("lkUeber"));
+    else { try { const r = document.getElementById("lkRahmen"); if (r) r.scrollIntoView({ block: "nearest" }); } catch (e) {} }
+  }
+  if (knopf) knopf.setAttribute("aria-label", an ? "Vollbild schließen" : "Vollbild");
+}
+// Leiste im Vollbild zeigen; waehrend das Video laeuft nach 3 s wieder ausblenden
+function lkVbSteuerung(a) {
+  const leiste = document.getElementById("lkVbLeiste");
+  if (!leiste || !a) return;
+  leiste.classList.remove("weg");
+  clearTimeout(a.vbUhr);
+  if (!a.v.paused && document.body.classList.contains("lk-vollbild")) {
+    a.vbUhr = setTimeout(() => {
+      if (lkAktiv === a && !a.v.paused && document.activeElement !== document.getElementById("lkVbSuche")) leiste.classList.add("weg");
+    }, 3000);
+  }
+}
+// Vollbild vom System beendet (Esc am Rechner, Zurueck-Geste im Android-Browser) -> Layer mit zu
+function lkVollbildSystem() {
+  if (!(document.fullscreenElement || document.webkitFullscreenElement) && document.body.classList.contains("lk-vollbild") && lkAktiv) lkVollbild(false);
+}
+document.addEventListener("fullscreenchange", lkVollbildSystem);
+document.addEventListener("webkitfullscreenchange", lkVollbildSystem);
+// Android-Zurueck-Taste der Store-App (Haken window.fuchsZurueck im Build): Vollbild zuerst schliessen
+function lkVollbildZurueck() {
+  if (document.body.classList.contains("lk-vollbild")) { lkVollbild(false); return true; }
+  return false;
 }
 function lkGesehenText(a) {
   const el = document.getElementById("lkGesehen");
@@ -3017,10 +3181,16 @@ async function lkTaktSenden(a, grund) {
 // Frage-Block liegt UNTER dem Video (Video bleibt sichtbar, z. B. Lernspiel-Tafeln).
 // Waehrend eine Frage offen ist, sind Leiste und Kapitel gesperrt.
 function lkBlockSperre(an) {
-  document.querySelectorAll(".lk-leiste, .lk-leiste2, #lkKapitel").forEach(e => e.classList.toggle("lk-gesperrt", !!an));
+  document.querySelectorAll(".lk-leiste, .lk-leiste2, #lkKapitel, #lkVbLeiste").forEach(e => e.classList.toggle("lk-gesperrt", !!an));
+  // Im Vollbild: Frage neben (quer) bzw. unter (hoch) dem Video
+  document.body.classList.toggle("lk-vb-frage", !!an && document.body.classList.contains("lk-vollbild"));
 }
 // Scrollen: Video oben, Frage darunter; passt beides nicht, dann so, dass der Block ganz sichtbar ist.
 function lkBlockZeigen(el) {
+  if (document.body.classList.contains("lk-vollbild")) {
+    try { const w = document.getElementById("lkWeiter"); if (w) w.scrollIntoView({ block: "nearest" }); else if (el) el.scrollTop = 0; } catch (e) {}
+    return;
+  }
   try {
     const r = document.getElementById("lkRahmen");
     const box = (main && main.getBoundingClientRect) ? main.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
@@ -3114,12 +3284,17 @@ async function lkUntertitel(a) {
     t.kind = "subtitles"; t.srclang = "de"; t.label = "Deutsch"; t.src = url;
     a.v.appendChild(t);
     try { t.track.mode = "disabled"; } catch (e) {}
-    k.onclick = () => {
+    const vk = document.getElementById("lkVbUt");
+    const umschalten = () => {
       const s = a.v.textTracks && a.v.textTracks[0];
       if (!s) return;
       s.mode = s.mode === "showing" ? "disabled" : "showing";
       k.textContent = s.mode === "showing" ? "Untertitel aus" : "Untertitel ein";
+      if (vk) vk.classList.toggle("an", s.mode === "showing");
+      lkVbSteuerung(a);
     };
+    k.onclick = umschalten;
+    if (vk) { vk.onclick = umschalten; vk.style.display = ""; }
   } catch (e) { if (k) k.style.display = "none"; }
 }
 

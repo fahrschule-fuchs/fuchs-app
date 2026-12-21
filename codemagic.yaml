@@ -15,7 +15,7 @@ workflows:
         # Update hochzaehlen - Apple nimmt keine zweite Fassung mit derselben
         # Nummer an. Aendern laesst sich das hier oder in der
         # Codemagic-Oberflaeche unter "Environment variables".
-        APP_VERSION: "1.20"
+        APP_VERSION: "1.21"
         IOS_DIR: "apps/schueler/ios/App"
         XCODE_PROJECT: "apps/schueler/ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
@@ -82,6 +82,9 @@ workflows:
               "Lernen = Theorie-Lektionen (1.20)": "function lkListeHTML(",
               "Ruecksprung in den Reiter Lernen (1.20)": "function lkZurListe()",
               "Lektionsstand auf der Startseite (1.20)": "function sdLektionenHTML(",
+              # 1.21 (21.12.2026): Vollbild im Lektions-Player (Frage im Vollbild, Android-Zurueck)
+              "Theorie-Lektionen: Vollbild (1.21)": "function lkVollbild(",
+              "Vollbild schliesst bei Android-Zurueck (1.21)": "lkVollbildZurueck()",
               "Zwei Lern-Kacheln: Online-Theorie + Theoriefragen (1.20)": '"Online-Theorie", "Lektionen mit Video & Test"',
           }
           fehlt = [name for name, marke in noetig.items() if marke not in s]
@@ -277,7 +280,7 @@ workflows:
         - google_credentials
       vars:
         VERSION_OFFSET: 100
-        VERSION_NAME: "1.20"
+        VERSION_NAME: "1.21"
       node: 22
       java: 21
 
@@ -352,6 +355,9 @@ workflows:
               "Lernen = Theorie-Lektionen (1.20)": "function lkListeHTML(",
               "Ruecksprung in den Reiter Lernen (1.20)": "function lkZurListe()",
               "Lektionsstand auf der Startseite (1.20)": "function sdLektionenHTML(",
+              # 1.21 (21.12.2026): Vollbild im Lektions-Player (Frage im Vollbild, Android-Zurueck)
+              "Theorie-Lektionen: Vollbild (1.21)": "function lkVollbild(",
+              "Vollbild schliesst bei Android-Zurueck (1.21)": "lkVollbildZurueck()",
               "Zwei Lern-Kacheln: Online-Theorie + Theoriefragen (1.20)": '"Online-Theorie", "Lektionen mit Video & Test"',
           }
           fehlt = [name for name, marke in noetig.items() if marke not in s]
