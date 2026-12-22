@@ -422,21 +422,45 @@
       var zeige = function (offline) {
         // Der Statusabruf kann antworten, bevor <body> existiert - dann merken
         // wir uns den Zustand und holen die Anzeige nach.
-        if (!document.body) {
+        // (auch solange die Seite noch geladen wird: .topbar muss schon da sein)
+        if (!document.body || document.readyState === 'loading') {
           wartend = offline;
           document.addEventListener('DOMContentLoaded', function () {
             if (wartend !== null) { var z = wartend; wartend = null; zeige(z); }
           }, { once: true });
           return;
         }
+        // 22.12.2026 (Generalprobe Pruefungssimulation): Der Balken lag fest am
+        // unteren Rand und verdeckte die Hauptknoepfe ("Fertig", "Fahrt beenden",
+        // Reiterleiste). Jetzt sitzt er oben in der orangen Leiste unter der
+        // Safe-Area, schiebt die Seite nach unten statt sie zu ueberdecken und
+        // laesst Beruehrungen durch (pointer-events:none).
+        var leiste = document.querySelector('.topbar');
         if (offline && !balken) {
           balken = document.createElement('div');
+          balken.id = 'fuchsOffline';
+          balken.setAttribute('role', 'status');
           balken.textContent = 'Keine Verbindung – Daten werden nicht aktualisiert.';
-          balken.setAttribute('style',
-            'position:fixed;left:0;right:0;bottom:0;z-index:99999;padding:10px 14px;' +
-            'background:#B45309;color:#fff;font:14px/1.3 system-ui;text-align:center');
-          document.body.appendChild(balken);
+          var stil = 'pointer-events:none;padding:5px 14px;background:#B45309;color:#fff;' +
+            'font:13px/1.3 system-ui;text-align:center';
+          if (leiste) {
+            // im Fluss der Seite: die Leiste waechst um die Hoehe des Balkens
+            leiste.setAttribute('data-hoehe', leiste.style.height || '');
+            leiste.style.height = 'auto';
+            leiste.style.paddingTop = 'env(safe-area-inset-top)';
+            balken.setAttribute('style', stil);
+            leiste.appendChild(balken);
+          } else {
+            balken.setAttribute('style', 'position:fixed;left:0;right:0;z-index:99999;' +
+              'top:env(safe-area-inset-top, 0px);' + stil);
+            document.body.appendChild(balken);
+          }
         } else if (!offline && balken) {
+          if (leiste && balken.parentNode === leiste) {
+            leiste.style.height = leiste.getAttribute('data-hoehe') || '';
+            leiste.style.paddingTop = '';
+            leiste.removeAttribute('data-hoehe');
+          }
           balken.remove(); balken = null;
         }
       };

@@ -293,7 +293,8 @@ workflows:
         VERSION_NAME: "1.23"
         # 1.21 (Nachtrag 23, Benjamin): versionCode fest auf 119 statt 100 + Build-Nummer.
         # 1.23 (22.12.2026): fest 121 (> 120). Fuer das naechste Release wieder hochsetzen.
-        VERSION_CODE: "121"
+        # 1.23 Nachbau (22.12.2026, Offline-Balken): fest 122 - 121 ist schon gebaut/hochgeladen.
+        VERSION_CODE: "122"
       node: 22
       java: 21
 
