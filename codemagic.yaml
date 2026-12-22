@@ -15,7 +15,7 @@ workflows:
         # Update hochzaehlen - Apple nimmt keine zweite Fassung mit derselben
         # Nummer an. Aendern laesst sich das hier oder in der
         # Codemagic-Oberflaeche unter "Environment variables".
-        APP_VERSION: "1.22"
+        APP_VERSION: "1.23"
         IOS_DIR: "apps/schueler/ios/App"
         XCODE_PROJECT: "apps/schueler/ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
@@ -89,6 +89,9 @@ workflows:
               # 1.22 (22.12.2026): Hinweis im Reiter Online-Theorie kommt vom Server, Ladefehler klar
               "Online-Theorie: Hinweis vom Server (1.22)": "function lkHinweisHTML(",
               "Online-Theorie: Ladefehler-Text (1.22)": "Die Online-Theorie konnte nicht geladen werden",
+              # 1.23 (22.12.2026): Ergebnis der Pruefungssimulation (Praxis)
+              "Pruefungssimulation: Hinweis auf der Startseite (1.23)": "function sdPraxsimHTML(",
+              "Pruefungssimulation: Auswertung (1.23)": "async function pxOeffnen(",
               "Zwei Lern-Kacheln: Online-Theorie + Theoriefragen (1.20)": '"Online-Theorie", "Lektionen mit Video & Test"',
           }
           fehlt = [name for name, marke in noetig.items() if marke not in s]
@@ -287,10 +290,10 @@ workflows:
         - google_credentials
       vars:
         VERSION_OFFSET: 100
-        VERSION_NAME: "1.22"
+        VERSION_NAME: "1.23"
         # 1.21 (Nachtrag 23, Benjamin): versionCode fest auf 119 statt 100 + Build-Nummer.
-        # 1.22 (22.12.2026, Benjamin): fest 120 (> 119). Fuer das naechste Release wieder hochsetzen.
-        VERSION_CODE: "120"
+        # 1.23 (22.12.2026): fest 121 (> 120). Fuer das naechste Release wieder hochsetzen.
+        VERSION_CODE: "121"
       node: 22
       java: 21
 
@@ -372,6 +375,9 @@ workflows:
               # 1.22 (22.12.2026): Hinweis im Reiter Online-Theorie kommt vom Server, Ladefehler klar
               "Online-Theorie: Hinweis vom Server (1.22)": "function lkHinweisHTML(",
               "Online-Theorie: Ladefehler-Text (1.22)": "Die Online-Theorie konnte nicht geladen werden",
+              # 1.23 (22.12.2026): Ergebnis der Pruefungssimulation (Praxis)
+              "Pruefungssimulation: Hinweis auf der Startseite (1.23)": "function sdPraxsimHTML(",
+              "Pruefungssimulation: Auswertung (1.23)": "async function pxOeffnen(",
               "Zwei Lern-Kacheln: Online-Theorie + Theoriefragen (1.20)": '"Online-Theorie", "Lektionen mit Video & Test"',
           }
           fehlt = [name for name, marke in noetig.items() if marke not in s]
@@ -519,6 +525,8 @@ workflows:
                     "function lkListeHTML(", "function lkZurListe()", "function sdLektionenHTML(",
                     # 1.22: Hinweis im Reiter Online-Theorie vom Server, Ladefehler klar
                     "function lkHinweisHTML(", "Die Online-Theorie konnte nicht geladen werden",
+                    # 1.23: Ergebnis der Pruefungssimulation (Praxis)
+                    "function sdPraxsimHTML(", "async function pxOeffnen(",
                     '"Online-Theorie", "Lektionen mit Video & Test"')
           fehlt = [w for w in noetig if w not in h]
           if "Theorievideo_01_Persoenliche-Voraussetzungen_Pilot.mp4" in h:
@@ -625,7 +633,7 @@ workflows:
         - google_credentials
       vars:
         VERSION_OFFSET: 20
-        VERSION_NAME: "1.19"
+        VERSION_NAME: "1.20"
       node: 22
       java: 21
 
@@ -742,6 +750,8 @@ workflows:
                               "window.FuchsNative.speicherBereit()",
                               # FL 1.19 (20.12.2026): Lektionen in der Akte, 7TF-Zusatzstunde vorbelegt, pdf.js mit Zoom
                               "function akteLektionenHtml(", "function zusatzEntfernt(",
+                              # FL 1.20 (22.12.2026): Pruefprotokoll zur Pruefungssimulation (Praxis)
+                              "function pxFahrt(", "function praxsimAuswerten(", 'id="pxHeute"',
                               "pdf.min.js?v=3876") if w not in h]
           # FL 1.18: Keychain/Keystore, Herunterladen im Systembrowser
           n = z.read("base/assets/public/fuchs-native.js").decode("utf-8", "ignore")
@@ -846,7 +856,7 @@ workflows:
         XCODE_PROJECT: "apps/fahrlehrer/ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
         INFO_PLIST: "apps/fahrlehrer/ios/App/App/Info.plist"
-        VERSION_NAME: "1.19"
+        VERSION_NAME: "1.20"
       node: 22
       xcode: latest
 
@@ -1079,6 +1089,8 @@ workflows:
                               "window.FuchsNative.speicherBereit()",
                               # FL 1.19 (20.12.2026): Lektionen in der Akte, 7TF-Zusatzstunde vorbelegt, pdf.js mit Zoom
                               "function akteLektionenHtml(", "function zusatzEntfernt(",
+                              # FL 1.20 (22.12.2026): Pruefprotokoll zur Pruefungssimulation (Praxis)
+                              "function pxFahrt(", "function praxsimAuswerten(", 'id="pxHeute"',
                               "pdf.min.js?v=3876") if w not in h]
           # FL 1.18: Keychain, Herunterladen im Systembrowser
           ordner = treffer[0][:-len("index.html")]

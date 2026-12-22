@@ -408,6 +408,7 @@ async function sitzungWiederherstellen(){
         <div style="font-size:13.5px">${esc(FEHLERTEXT||"Der Server ist gerade nicht erreichbar.")}</div>
         <div class="meta" style="font-size:12px;margin-top:6px">Du bist weiterhin angemeldet – es liegt nicht am Passwort.</div>
       </div>
+      ${pxOffenHtml()?`<div class="card"><div class="titel" style="font-size:16px">🏁 Prüfungssimulation</div><div class="sub">Geht auch ohne Netz weiter.</div>${pxOffenHtml()}</div>`:""}
       <button class="btn-primary" onclick="sitzungWiederherstellen()">Noch einmal versuchen</button>
       <button class="btn-ghost" style="margin-top:8px" onclick="abmelden()">Doch abmelden</button>`;
     return true;
@@ -523,6 +524,7 @@ function viewSchueler(){
       <div class="info"><div class="titel">Terminplaner</div><div class="sub">${IS_MASTER?"Fahrstunden aller Fahrlehrer":"Deine kommenden Fahrstunden"}</div></div>
       <div class="play">›</div>
     </div>
+    <div id="pxHeute" style="display:none"></div>
     <div class="card klick zeile" onclick="navSub('stunden')">
       <div class="nr" style="background:#EEF2FB">📋</div>
       <div class="info"><div class="titel">Meine Stunden</div><div class="sub">Was du in einem Monat geleistet hast</div></div>
@@ -555,6 +557,7 @@ function viewSchueler(){
   document.getElementById("suche").oninput=e=>{sel.innerHTML=schuelerOptions(e.target.value);if(aktNummer)sel.value=aktNummer;};
   sel.onchange=e=>{if(e.target.value){ladeStand(e.target.value);}};
   if(aktNummer&&katalog)zeichne();
+  pxHeute();   // 22.12.2026: Prüfungssimulation (Praxis)
 }
 // Unterscheidet: "fuer diese Klasse gibt es keine Karte" (404) und "ich
 // komme gerade nicht an den Server". Das eine ist normal, das andere nicht.
@@ -925,6 +928,7 @@ async function ladeKonto(nummer){
   AKTE=d; AKTE.nummer=AKTE.nummer||nummer;
   zeichneAkte();
   akteLektionenLaden(AKTE.nummer);   // 19.12.2026
+  pxAkteLaden(nummer);
 }
 function akteAlle(){AKTE_ALLE=!AKTE_ALLE;zeichneAkte();}
 
@@ -1224,6 +1228,7 @@ function zeichneAkte(){
     ${akteNotizenHtml(AKTE.notizen)}
     ${akteTheorieHtml(AKTE.theorie_lernstand)}
     <div id="akteLektionen">${akteLektionenHtml(AKTE.lektionen)}</div>
+    <div id="aktePraxsim">${pxAkteHtml(AKTE.praxsim)}</div>
     ${akteKommendHtml(AKTE.kommend)}
     ${akteGefahrenHtml(AKTE.gefahren, AKTE.zusammenfassung)}
     ${akteAdresseHtml(AKTE.adresse)}
@@ -2503,11 +2508,13 @@ function terminMenue(id){
     ${blocker?"":kontaktKarteHTML(e.schueler, e.nummer,
         "Es geht um deine Fahrstunde am " + String(e.datum||"")
         + (e.uhrzeit?(" um " + String(e.uhrzeit).slice(0,5) + " Uhr"):"") + ".")}
+    <div id="tmPraxsim"></div>
     ${knoepfe}
     <div id="tmNotizen"></div>
     <div class="meta" id="tmFehler" style="color:#D64545;min-height:16px"></div>`;
   main().scrollTop=0;
   if(!blocker&&e.schueler_id&&e.status!=="frei")notizKasten("tmNotiz",e.schueler_id,id,"tmNotizen");
+  if(!blocker&&e.schueler_id&&!IS_MASTER)pxTerminKnopf(id,"tmPraxsim");   // 22.12.2026
 }
 
 // Fehlstunde streichen - Termin UND Forderung verschwinden zusammen.
@@ -3256,8 +3263,10 @@ function nachBuchung(s,d){
          <button class="btn-ghost" id="zurKarte">📋 Ausbildungskarte pflegen</button>`
       : `<div class="hint">Bitte jetzt die <b>Ausbildungskarte</b> von ${esc((s.schueler||"dem Schüler").split(" ")[0])} weiterführen – trag den heutigen Fortschritt ein, der Schüler sieht es direkt in seiner App.</div>
          <button class="btn-primary" id="zurKarte">📋 Ausbildungskarte pflegen</button>`}
+    <div id="nbPraxsim"></div>
     <button class="btn-ghost" onclick="wZurueckGehen()">Später · zurück zum Plan</button>`;
   if(s.id&&s.schueler_id)notizNachBuchung(s);
+  if(s.id&&s.schueler_id)pxTerminKnopf(s.id,"nbPraxsim");   // 22.12.2026: unterschrieben wird meist vor der Fahrt
   const kKnopf=document.getElementById("zurKarte");
   if(kKnopf)kKnopf.onclick=()=>{
     if(s.nummer)viewKarte(s.nummer,s.schueler,s.id);
@@ -3593,6 +3602,472 @@ function zeichneTermine(t){
   else h+=`<div class="leer">Ab heute sind keine Fahrstunden eingetragen.</div>`;
   liste.innerHTML=h;
 }
+
+// ================= Prüfungssimulation (Praxis) – 22.12.2026, Klaus Thiele =================
+// Zusatz zu einer Fahrstunde. Regeln, Startfenster und gültige Bewertung liegen im Server
+// (Manager, praxissimulation.js). Hier: Erfassen, lokal sichern, senden, vorläufig auswerten.
+// Lokal liegen nur IDs, Codes und Uhrzeiten – keine Namen – getrennt von der Anmeldung.
+// Gelöscht wird lokal erst, wenn der Server das Speichern bestätigt hat.
+const PX_SPEICHER="fuchs_praxsim_v1", PX_REGELN="fuchs_praxsim_regeln_v1";
+const PX_ERG={bestanden:["Bestanden","#17663a","#fff"],knapp:["Knapp bestanden","#ffd24a","#2b2100"],nicht:["Nicht bestanden","#a3160f","#fff"]};
+const PX_STUFE={K:["K.-o.","#a3160f","#fff","K.-o.-Fehler"],S:["Schwer","#F67B32","#1d1108","Schwere Fehler"],L:["Leicht","#ffe08a","#2b2100","Leichte Fehler"],G:["Gelungen","#17663a","#fff","Besonders gut"]};
+const PX_NOTE=[["#17663a","#fff"],["#cfe8d8","#10462a"],["#ffd24a","#2b2100"],["#a3160f","#fff"]];
+const PX_WERT={ok:"In Ordnung",fehler:"Fehler",geschafft:"Geschafft",wiederholt:"Bei Wiederholung geschafft",nicht:"Nicht geschafft","":"Nicht eingetragen"};
+const PX_ART={uebung:"Übungsstunde",ueberland:"Überlandfahrt",autobahn:"Autobahnfahrt",nacht:"Nachtfahrt",pruefungsvorbereitung:"Prüfungsvorbereitung",testfahrt:"Testfahrt",sonstiges:"Fahrt"};
+let PX={geladen:false,aktiv:false,demo:false,nachlauf:15,keine:[],version:"",heute:null,heuteAm:0,fertig:{},sendet:{},offen:""};
+// ==PRAXSIM-AUSWERTUNG-ANFANG==
+function praxsimAuswerten(R, inhalt) {
+  var i, j, k;
+  var fehlerMap = {}, sofortMap = {};
+  R.fehler.forEach(function (f) { fehlerMap[f.id] = f; });
+  R.sofort.forEach(function (f) { sofortMap[f.id] = f; });
+  var liste = (inhalt.eintraege || []).map(function (e) {
+    if (e.f === R.lob.id) return { s: e.s, f: e.f, text: R.lob.text, bereich: 0, stufe: 'G' };
+    if (sofortMap[e.f]) return { s: 0, f: e.f, text: sofortMap[e.f].text, bereich: 0, stufe: sofortMap[e.f].stufe };
+    var x = fehlerMap[e.f];
+    return { s: e.s, f: e.f, text: x.text, bereich: x.bereich, stufe: x.stufe };
+  });
+  var zahl = function (pruef) { return liste.filter(pruef).length; };
+  // Notenvorschlag: K = Ungenuegend, mind. 1 S oder viele L = Ausreichend, nur Lob = Sehr gut, sonst Gut
+  var vorschlag = function (art, nr) {
+    var da = function (st) { return zahl(function (e) { return (art === 'b' ? e.bereich === nr : e.s === nr) && e.stufe === st; }); };
+    if (da('K')) return 3;
+    if (da('S') || da('L') >= R.haeufung.leichte_je_bereich) return 2;
+    if (da('L')) return 1;
+    return da('G') ? 0 : 1;
+  };
+  var noten = {}, vorschlaege = {};
+  for (i = 1; i <= R.bereiche.length; i++) vorschlaege['b' + i] = vorschlag('b', i);
+  for (i = 1; i <= R.situationen.length; i++) vorschlaege['s' + i] = vorschlag('s', i);
+  for (k in vorschlaege) noten[k] = (inhalt.noten && inhalt.noten[k] !== undefined && inhalt.noten[k] !== null) ? inhalt.noten[k] : vorschlaege[k];
+  var teile = inhalt.teile || {}, grund = teile.grund || {};
+  var ga = 0, gb = 0, nichtGeschafft = null;
+  R.grundaufgaben.aufgaben.forEach(function (a) {
+    if (!grund[a.id]) return;
+    if (a.gruppe === 'a') ga++; else gb++;
+    if (grund[a.id] === 'nicht' && !nichtGeschafft) nichtGeschafft = a.text;
+  });
+  var gemacht = Math.min(ga, R.grundaufgaben.soll_a) + Math.min(gb, R.grundaufgaben.soll_b);
+  var hinweise = [];
+  if (gemacht < R.grundaufgaben.soll) hinweise.push('Grundaufgaben nicht vollständig: ' + gemacht + ' von ' + R.grundaufgaben.soll + ' Pflichtaufgaben. Das ändert das Ergebnis nicht.');
+  var anzahl = { K: zahl(function (e) { return e.stufe === 'K'; }), S: zahl(function (e) { return e.stufe === 'S'; }),
+    L: zahl(function (e) { return e.stufe === 'L'; }), G: zahl(function (e) { return e.stufe === 'G'; }) };
+  var aus = { noten: noten, vorschlag: vorschlaege, liste: liste, anzahl: anzahl, hinweise: hinweise, regel: 0, entscheidung_noetig: false, ergebnis: null, grund: '' };
+  // 1. K-Fehler, Gefaehrdung, Eingriff
+  if (anzahl.K) {
+    var namen = [];
+    liste.forEach(function (e) { if (e.stufe === 'K' && namen.indexOf(e.text) < 0) namen.push(e.text); });
+    aus.regel = 1; aus.ergebnis = 'nicht';
+    aus.grund = 'Grund: ' + namen.slice(0, 2).join('; ') + (namen.length > 2 ? ' und ' + (namen.length - 2) + ' weitere' : '') + '. Das führt sofort zum Nichtbestehen.';
+    return aus;
+  }
+  // 2. Grundaufgabe auch bei der Wiederholung nicht geschafft
+  if (nichtGeschafft) {
+    aus.regel = 2; aus.ergebnis = 'nicht';
+    aus.grund = 'Grund: „' + nichtGeschafft + '“ auch bei der Wiederholung nicht geschafft.';
+    return aus;
+  }
+  // 3. Note Ungenuegend
+  var schlecht = [];
+  for (i = 1; i <= R.bereiche.length; i++) if (noten['b' + i] === 3) schlecht.push(R.bereiche[i - 1]);
+  for (i = 1; i <= R.situationen.length; i++) if (noten['s' + i] === 3) schlecht.push(R.situationen[i - 1]);
+  if (schlecht.length) {
+    aus.regel = 3; aus.ergebnis = 'nicht';
+    aus.grund = 'Grund: „' + schlecht.slice(0, 2).join('“ und „') + '“' + (schlecht.length > 2 ? ' und weitere' : '') + ' mit „' + R.noten[3] + '“ bewertet.';
+    return aus;
+  }
+  // 4. Haeufung: Fahrlehrer entscheidet
+  var haeufung = '';
+  if (anzahl.S >= R.haeufung.schwere_gesamt) haeufung = anzahl.S + ' schwere Fehler. Das ist eine Häufung.';
+  for (j = 1; j <= R.bereiche.length && !haeufung; j++) {
+    var l = zahl(function (e) { return e.bereich === j && e.stufe === 'L'; });
+    if (l >= R.haeufung.leichte_je_bereich) haeufung = l + ' leichte Fehler im Bereich „' + R.bereiche[j - 1] + '“. Das ist eine Häufung.';
+  }
+  if (haeufung) {
+    aus.regel = 4; aus.entscheidung_noetig = true; aus.grund = haeufung;
+    if (inhalt.entscheidung === 'bestanden') aus.ergebnis = 'knapp';
+    if (inhalt.entscheidung === 'nicht') { aus.ergebnis = 'nicht'; aus.grund = haeufung + ' Der Fahrlehrer hat auf „Nicht bestanden“ entschieden.'; }
+    return aus;
+  }
+  // 5. sonst bestanden
+  var nebenbei = false;
+  ['vor', 'nach'].forEach(function (t) { for (var x in (teile[t] || {})) if (teile[t][x] === 'fehler') nebenbei = true; });
+  aus.regel = 5; aus.ergebnis = 'bestanden';
+  aus.grund = anzahl.S ? 'Ein einzelner schwerer Fehler. Daran solltet ihr noch arbeiten.'
+    : anzahl.L ? 'Nur einzelne leichte Fehler. Gut gemacht!'
+      : nebenbei ? 'In der Fahrt fehlerfrei. Vor oder nach der Fahrt gab es noch einen Fehler.'
+        : 'Fehlerfrei gefahren. Stark!';
+  return aus;
+}
+// ==PRAXSIM-AUSWERTUNG-ENDE==
+(function(){try{const s=document.createElement("style");s.textContent=`
+.px-kn{min-height:50px;width:100%;padding:7px 13px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--dark);font:600 15px/1.25 inherit;font-family:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.px-kn small{font-size:13px;font-weight:500;color:var(--gray)}
+.px-kn.rot{border:2px solid #a3160f;color:#a3160f;justify-content:center;font-weight:700;text-align:center}
+.px-kn.gruen{border:2px solid #17663a;color:#17663a;justify-content:center;font-weight:700}
+.px-raster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.px-raster .px-kn{min-height:66px;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+.px-reiter{display:grid;grid-template-columns:.85fr 1.2fr 1fr 1.1fr 1.1fr;gap:4px}
+.px-reiter button,.px-noten button,.px-wahl button{min-height:48px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--dark);font-family:inherit;font-weight:700;font-size:13.5px;line-height:1.15;padding:3px 2px;cursor:pointer}
+.px-reiter button{font-size:12.5px;padding:3px 0;min-width:0}
+.px-reiter button.an{background:var(--dark);border-color:var(--dark);color:#fff}
+.px-noten{display:grid;grid-template-columns:1fr .7fr 1.3fr 1.35fr;gap:4px;margin-top:5px}.px-noten button{font-size:12.5px;padding:3px 0;min-width:0}
+.px-wahl{display:flex;gap:6px;margin-top:6px}.px-wahl button{flex:1}
+.px-fuss{position:sticky;bottom:-20px;margin:auto -20px -20px;padding:12px 20px calc(16px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);z-index:4;display:flex;flex-direction:column;gap:8px}
+.px-fuss .btn-primary{min-height:54px;font-size:17px;color:#1d1108}
+.px-marke{flex:none;font-size:12.5px;font-weight:800;padding:3px 9px;border-radius:7px;white-space:nowrap}
+.px-warn{background:#fff3cf;color:#2b2100;border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.4}
+.px-zeile{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 5px 7px 13px}
+.px-weg{width:48px;height:48px;border:0;background:transparent;color:var(--gray);font-size:20px;cursor:pointer;flex:none}
+.px-kopf{border-radius:16px;padding:18px}.px-kopf h1{color:inherit;font-size:28px;line-height:1.1}
+.px-tab{width:100%;border-collapse:collapse;font-size:14px}.px-tab td{padding:7px 0;border-top:1px solid var(--line)}.px-tab tr:first-child td{border-top:0}.px-tab td:last-child{text-align:right}
+.px-matrix{width:100%;border-collapse:collapse;font-size:12px}.px-matrix th,.px-matrix td{border:1px solid var(--line);padding:5px 3px;text-align:center}.px-matrix th:first-child,.px-matrix td:first-child{text-align:left}
+main .px-details summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+body.px-an #flPushBtn,body.px-an #flPushHint{display:none!important}
+body.px-an #status{bottom:calc(104px + env(safe-area-inset-bottom))!important;z-index:9}`;document.head.appendChild(s);
+  // Der schwebende Knopf "Benachrichtigungen aktivieren" läge sonst auf der Fußleiste mit dem Hauptknopf.
+  new MutationObserver(()=>document.body.classList.toggle("px-an",!!main().querySelector(".px-fuss,.px-kopf,.px-reiter"))).observe(main(),{childList:true});
+}catch(e){}})();
+
+// ---- Lokaler Speicher ----
+function pxAlle(){try{const d=JSON.parse(localStorage.getItem(PX_SPEICHER)||"[]");return Array.isArray(d)?d:[];}catch(e){return [];}}
+function pxListe(){return pxAlle().filter(p=>p.fl===FL);}
+function pxHole(k){return pxAlle().find(p=>p.k===k&&p.fl===FL)||null;}
+function pxSichern(p){
+  const l=pxAlle().filter(x=>x.k!==p.k);l.push(p);
+  try{localStorage.setItem(PX_SPEICHER,JSON.stringify(l));return true;}
+  catch(e){alert("Achtung: Dein Gerät kann die Prüfungssimulation gerade nicht sichern (Speicher voll oder privater Modus). Bitte lass die App offen, bis alles gesendet ist.");return false;}
+}
+function pxLoeschen(k){try{localStorage.setItem(PX_SPEICHER,JSON.stringify(pxAlle().filter(x=>x.k!==k)));}catch(e){}}
+function pxRegelnAlle(){try{return JSON.parse(localStorage.getItem(PX_REGELN)||"{}")||{};}catch(e){return {};}}
+let PX_REGEL_MEM={};
+function pxR(version){return PX_REGEL_MEM[version]||pxRegelnAlle()[version]||null;}
+function pxRegelMerken(R){
+  PX_REGEL_MEM[R.version]=R;
+  try{const a=pxRegelnAlle(),n={};n[R.version]=R;pxAlle().forEach(p=>{if(a[p.R]&&!n[p.R])n[p.R]=a[p.R];});localStorage.setItem(PX_REGELN,JSON.stringify(n));}catch(e){}
+}
+function pxSchluessel(){
+  try{if(crypto.randomUUID)return crypto.randomUUID();}catch(e){}
+  const a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,x=>("0"+x.toString(16)).slice(-2)).join("");
+}
+const pxUhr=ms=>{const d=new Date(ms||Date.now());return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);};
+const pxTag=iso=>{const m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+"."+m[2]+"."+m[1]:"";};
+const pxMarke=(t,bg,fg)=>`<span class="px-marke" style="background:${bg};color:${fg}">${esc(t)}</span>`;
+// Name nur aus dem gerade geladenen Plan, nie aus dem lokalen Speicher
+function pxName(p){const t=FUCHS_TERMINE[p.fid]||((PX.heute||[]).find(x=>String(x.id)===String(p.fid)));return (t&&t.schueler)||(PX_ART[p.art]||"Fahrstunde")+" "+String(p.beginn||"").slice(0,5)+" Uhr";}
+
+// ---- Regelwerk und Schalter ----
+async function pxLaden(neu){
+  if(PX.geladen&&!neu)return PX.aktiv;
+  const d=await jpost("fahrlehrer/praxsim/regelwerk",{});
+  if(d&&d.ok&&d.regelwerk){
+    PX.geladen=true;PX.aktiv=!!d.aktiv;PX.demo=!!d.demo;PX.nachlauf=Number(d.nachlauf_min);PX.keine=d.keine_arten||[];PX.version=d.regelwerk.version;
+    pxRegelMerken(d.regelwerk);
+  }
+  return PX.aktiv;
+}
+function pxFensterEnde(e){return new Date(e.datum_iso+"T"+String(e.uhrzeit||"00:00").slice(0,5)+":00").getTime()+(Number(e.dauer)||45)*60000+PX.nachlauf*60000+59999;}
+function pxMoeglich(e){
+  if(!PX.aktiv||!e||!e.schueler_id||IS_MASTER)return false;
+  const R=pxR(PX.version);
+  if(!R||R.klassen.indexOf(String(e.klasse||"").trim())<0)return false;
+  if(PX.keine.indexOf(String(e.art||""))>=0||["ausgefallen","fehlstunde","frei"].indexOf(String(e.status||""))>=0)return false;
+  return e.datum_iso===wHeute()&&Date.now()<=pxFensterEnde(e);
+}
+function pxLaufend(fid){return pxListe().find(p=>String(p.fid)===String(fid)&&p.stand!=="fertig"&&!p.korr)||null;}
+function pxKnopfHtml(e){
+  const l=pxLaufend(e.id);
+  if(l)return `<button class="btn-primary" style="width:100%;text-align:left;margin-top:8px;color:#1d1108" onclick="pxFahrt('${l.k}')">🏁 Prüfungssimulation fortsetzen</button>`;
+  return pxMoeglich(e)?tmKnopf("🏁 Prüfungssimulation starten","pxStart("+Number(e.id)+")"):"";
+}
+async function pxTerminKnopf(id,ziel){
+  await pxLaden();
+  const el=document.getElementById(ziel),e=FUCHS_TERMINE[id];
+  if(el&&e)el.innerHTML=pxKnopfHtml(e);
+}
+
+// ---- Startseite: heutige Termine, laufende und noch nicht gesendete Protokolle ----
+function pxOffenHtml(){
+  return pxListe().map(p=>{
+    const fertig=p.stand==="fertig";
+    return `<div style="border-top:1px solid var(--line);padding:10px 0">
+      <div style="font-weight:700;font-size:14.5px">${esc(pxName(p))}</div>
+      <div class="meta" style="margin:2px 0 7px">${p.korr?"Korrektur, noch nicht gesendet":fertig?"Fertig, noch nicht gesendet":"Läuft seit "+pxUhr(p.start)+" Uhr"}${p.datum!==wHeute()?" · "+pxTag(p.datum):""}</div>
+      ${p.fehler?`<div style="color:#a3160f;font-size:13.5px;margin-bottom:7px">${esc(p.fehler)}</div>`:""}
+      <div class="px-wahl"><button onclick="${fertig?"pxErgebnis":"pxFahrt"}('${p.k}')">${fertig?"Ansehen":"Fortsetzen"}</button>${fertig?`<button onclick="pxSendenKnopf('${p.k}')">Jetzt senden</button>`:""}${(p.fehler||p.korr||p.datum!==wHeute())?`<button onclick="pxVerwerfen('${p.k}')">Vom Gerät löschen</button>`:""}</div></div>`;}).join("");
+}
+async function pxHeute(){
+  const zeige=()=>{
+    const el=document.getElementById("pxHeute");if(!el)return;
+    const offen=pxOffenHtml();
+    const t=(PX.heute||[]).filter(e=>pxMoeglich(e)&&!pxLaufend(e.id));
+    if(!offen&&!PX.aktiv){el.style.display="none";return;}
+    el.style.display="block";
+    el.innerHTML=`<div class="card"><div class="titel" style="font-size:16px">🏁 Prüfungssimulation</div>
+      <div class="sub" style="margin-bottom:8px">Freiwillig, als Zusatz zu einer heutigen Fahrstunde.</div>${offen}
+      ${t.map(e=>`<div style="border-top:1px solid var(--line);padding:9px 0;display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14.5px">${esc(e.schueler)}</div><div class="meta">${esc(String(e.uhrzeit||"").slice(0,5))}${e.bis?"–"+esc(e.bis):""} Uhr · ${esc(e.klasse)} · ${esc(PX_ART[e.art]||"Fahrt")}</div></div>
+        <button class="btn-ghost" style="align-self:center;min-height:48px;color:var(--dark)" onclick="pxStart(${Number(e.id)})">Starten</button></div>`).join("")}
+      ${!t.length&&!offen?`<div class="meta">${PX.demo?"Öffne einen Termin im Wochenplan, um den Ablauf anzusehen.":PX.heute===null?"Heutige Termine werden geladen …":"Heute gibt es keinen passenden Termin (Klassen "+esc((pxR(PX.version)||{klassen:[]}).klassen.join(", "))+")."}</div>`:""}</div>`;
+  };
+  if(IS_MASTER)return;
+  zeige();
+  await pxLaden(true);zeige();
+  if(PX.aktiv&&!PX.demo){
+    if(Date.now()-PX.heuteAm>60000||!PX.heute){
+      const d=await jpost("fahrlehrer/fuchs-kalender",{fl:FL,von:wHeute(),bis:wHeute()});
+      if(d&&d.ok){PX.heute=(d.termine||[]).filter(e=>e.datum_iso===wHeute());PX.heuteAm=Date.now();PX.heute.forEach(e=>{if(!FUCHS_TERMINE[e.id])FUCHS_TERMINE[e.id]=e;});}
+      else if(PX.heute===null)PX.heute=[];
+    }
+    zeige();
+  }
+  await pxNachsenden();zeige();
+}
+function pxHeim(){if(schuelerListe.length)viewSchueler();else sitzungWiederherstellen();}
+function pxVerwerfen(k){
+  if(!confirm("Dieses Protokoll endgültig vom Gerät löschen? Es ist noch nicht beim Server gespeichert."))return;
+  pxLoeschen(k);pxHeim();
+}
+
+// ---- 1 Start ----
+function pxStart(id){
+  const e=FUCHS_TERMINE[id];if(!e)return;
+  const l=pxLaufend(id);if(l){pxFahrt(l.k);return;}
+  if(!pxMoeglich(e)){toast("Der Start ist nur am Tag der Fahrstunde möglich, bis "+PX.nachlauf+" Minuten nach dem Ende.");return;}
+  const R=pxR(PX.version);
+  main().innerHTML=`<button class="btn-ghost" style="min-height:48px" onclick="pxHeim()">← Zurück</button>
+    <div><div class="eyebrow">Prüfungssimulation dazuschalten</div><h1>${esc(e.schueler)}</h1><div class="meta">${esc(PX_ART[e.art]||"Fahrt")} heute, ${esc(String(e.uhrzeit||"").slice(0,5))}${e.bis?" bis "+esc(e.bis):""} Uhr · Klasse ${esc(e.klasse)}${e.signiert?" · schon unterschrieben":""}</div></div>
+    <div class="px-warn">⚠️ <b>${esc(R.start_hinweis)}</b></div>
+    <div class="card" style="font-size:14.5px;line-height:1.45">Du begleitest diese Fahrt mit dem Prüfprotokoll. Dein Schüler sieht die Auswertung direkt nach dem Abschluss in seiner App.<br><br>Art, Preis und Nachweis der Fahrstunde bleiben unverändert.</div>
+    <div class="meta">${esc(R.hinweis)}</div>
+    <div class="px-fuss"><button class="btn-primary" onclick="pxLos(${Number(id)})">Jetzt starten</button></div>`;
+  main().scrollTop=0;
+}
+function pxLos(id){
+  const e=FUCHS_TERMINE[id];if(!e)return;
+  if(pxLaufend(id)){pxFahrt(pxLaufend(id).k);return;}           // Doppeltipp
+  const p={k:pxSchluessel(),fl:FL,fid:Number(e.id),sid:Number(e.schueler_id),art:e.art,klasse:String(e.klasse||"").trim(),datum:e.datum_iso,beginn:String(e.uhrzeit||"").slice(0,5),dauer:Number(e.dauer)||45,
+    start:Date.now(),R:PX.version,i:{teile:{vor:{},grund:{},nach:{}},eintraege:[],noten:{},entscheidung:null},stand:"fahrt",gemeldet:false,fehler:""};
+  pxSichern(p);pxFahrt(p.k);pxMelden(p.k);
+}
+// Start beim Server melden. Im Funkloch einfach später – das Protokoll läuft trotzdem.
+async function pxMelden(k){
+  const p=pxHole(k);if(!p||p.gemeldet||p.korr)return;
+  const d=await jpost("fahrlehrer/praxsim/start",{schluessel:p.k,fahrstunde_id:p.fid,schueler_id:p.sid,start:p.start});
+  const q=pxHole(k);if(!q||!d)return;
+  if(d.ok||d.demo){q.gemeldet=true;pxSichern(q);return;}
+  if(d.stoerung)return;
+  q.fehler=d.fehler||"Der Server hat den Start abgelehnt.";
+  if(!q.i.eintraege.length&&q.stand==="fahrt"){pxLoeschen(k);alert(q.fehler);pxHeim();return;}
+  pxSichern(q);toast(q.fehler);
+}
+
+// ---- 2 Während der Fahrt ----
+function pxTeilStand(p,R,t){
+  const w=p.i.teile[t],n=Object.keys(w).length;
+  if(!n)return "Noch offen";
+  if(t==="grund"){
+    if(Object.keys(w).some(x=>w[x]==="nicht"))return "Nicht geschafft";
+    return n>=R.grundaufgaben.soll?n+" geschafft":n+" von "+R.grundaufgaben.soll;
+  }
+  if(Object.keys(w).some(x=>w[x]==="fehler"))return "Mit Fehler";
+  return n>=R[t].length?"In Ordnung":n+" von "+R[t].length;
+}
+function pxFahrt(k){
+  const p=pxHole(k);if(!p){pxHeim();return;}
+  const R=pxR(p.R);if(!R){toast("Regelwerk nicht geladen – bitte kurz mit dem Internet verbinden.");return;}
+  PX.offen=k;
+  const text=f=>(R.fehler.find(x=>x.id===f)||R.sofort.find(x=>x.id===f)||R.lob);
+  const teil=(t,n)=>`<button class="px-kn" onclick="pxTeil('${k}','${t}')"><span>${n}</span><small>${esc(pxTeilStand(p,R,t))}</small></button>`;
+  main().innerHTML=`<button class="btn-ghost" style="min-height:48px" onclick="pxHeim()">← Hauptmenü (läuft weiter)</button>
+    <div><div class="eyebrow">${p.korr?"Korrektur":"Läuft seit "+pxUhr(p.start)+" Uhr"}</div><h1>Prüfungssimulation</h1><div class="meta">${esc(pxName(p))} · ${esc(p.klasse)}</div></div>
+    ${p.fehler?`<div class="px-warn">${esc(p.fehler)}</div>`:""}
+    ${teil("vor","Vor der Fahrt")}
+    <div class="secttitel" style="font-size:16px">Situation antippen</div>
+    <div class="px-raster">${R.situationen.map((s,i)=>{const n=p.i.eintraege.filter(x=>x.s===i+1).length;return `<button class="px-kn" onclick="pxAuswahl('${k}',${i+1},1)"><span>${esc(s)}</span><small>${n?n+(n===1?" Eintrag":" Einträge"):"Ohne Eintrag"}</small></button>`;}).join("")}</div>
+    ${R.sofort.map(x=>`<button class="px-kn rot" onclick="pxNotiz('${k}',0,'${x.id}')">${esc(x.knopf||x.text)}</button>`).join("")}
+    ${teil("grund","Grundaufgaben")}
+    ${teil("nach","Nach der Fahrt")}
+    <div class="secttitel" style="font-size:16px">Notiert (${p.i.eintraege.length})</div>
+    ${p.i.eintraege.map((x,i)=>({x,i})).reverse().map(({x,i})=>{const f=text(x.f),st=PX_STUFE[f.stufe||"G"];return `<div class="px-zeile"><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14.5px;line-height:1.25">${esc(f.text)}</div><div class="meta">${esc(x.s?R.situationen[x.s-1]:"Während der Fahrt")}${x.t?" · "+esc(x.t)+" Uhr":""}</div></div>${pxMarke(st[0],st[1],st[2])}<button class="px-weg" aria-label="Eintrag entfernen" onclick="pxEntfernen('${k}',${i})">✕</button></div>`;}).join("")||`<div class="meta">Noch nichts notiert. Normales Fahren musst du nicht eintragen.</div>`}
+    <div class="px-fuss"><button class="btn-primary" onclick="pxBewerten('${k}')">Fahrt beenden und bewerten</button></div>`;
+  main().scrollTop=0;
+}
+function pxNotiz(k,s,f){
+  const p=pxHole(k);if(!p)return;
+  p.i.eintraege.push({s,f,t:p.korr?"":pxUhr()});p.i.entscheidung=null;
+  pxSichern(p);try{navigator.vibrate&&navigator.vibrate(30);}catch(e){}
+  toast("Notiert ✓");pxFahrt(k);
+}
+function pxEntfernen(k,i){const p=pxHole(k);if(!p)return;p.i.eintraege.splice(i,1);p.i.entscheidung=null;pxSichern(p);const y=main().scrollTop;pxFahrt(k);main().scrollTop=y;}
+
+// ---- 3 Fehler auswählen ----
+function pxAuswahl(k,s,b){
+  const p=pxHole(k),R=p&&pxR(p.R);if(!R)return;
+  main().innerHTML=`<button class="btn-ghost" style="min-height:48px" onclick="pxFahrt('${k}')">← Zurück</button>
+    <h1>${esc(R.situationen[s-1])}</h1>
+    <button class="px-kn gruen" onclick="pxNotiz('${k}',${s},'${R.lob.id}')">👍 ${esc(R.lob.text)}</button>
+    <div class="px-reiter">${R.bereiche.map((x,i)=>`<button class="${b===i+1?"an":""}" aria-pressed="${b===i+1}" onclick="pxAuswahl('${k}',${s},${i+1})">${esc(x)}</button>`).join("")}</div>
+    <div style="display:flex;flex-direction:column;gap:7px">${R.fehler.filter(f=>f.bereich===b&&f.situationen.indexOf(s)>=0).map(f=>{const st=PX_STUFE[f.stufe];return `<button class="px-kn" onclick="pxNotiz('${k}',${s},'${f.id}')"><span>${esc(f.text)}${f.hilfe?`<br><small>${esc(f.hilfe)}</small>`:""}</span>${pxMarke(st[0],st[1],st[2])}</button>`;}).join("")}</div>`;
+  main().scrollTop=0;
+}
+
+// ---- 4 Teile: vor der Fahrt, Grundaufgaben, nach der Fahrt ----
+function pxTeil(k,t){
+  const p=pxHole(k),R=p&&pxR(p.R);if(!R)return;
+  const g=t==="grund",liste=g?R.grundaufgaben.aufgaben:R[t];
+  const wahl=g?[["geschafft","Geschafft",PX_NOTE[0]],["wiederholt","Bei Wieder\u00ADholung",PX_NOTE[2]],["nicht","Nicht geschafft",PX_NOTE[3]]]:[["ok","In Ordnung",PX_NOTE[0]],["fehler","Fehler",PX_NOTE[3]]];
+  const y=main().scrollTop;
+  main().innerHTML=`<button class="btn-ghost" style="min-height:48px" onclick="pxFahrt('${k}')">← Zurück</button>
+    <div><h1>${g?"Grundaufgaben":t==="vor"?"Vor der Fahrt":"Nach der Fahrt"}</h1><div class="meta" style="margin-top:3px">${g?"Drei Aufgaben: eine der beiden Rückwärtsaufgaben und zwei der anderen. Jede darf einmal wiederholt werden.":t==="vor"?"Vor dem Losfahren abhaken.":"Beim Abstellen abhaken."}</div></div>
+    ${liste.map((x,i)=>`${g&&(i===0||liste[i-1].gruppe!==x.gruppe)?`<div class="eyebrow">${x.gruppe==="a"?"Eine davon":"Zwei davon"}</div>`:""}<div><div style="font-weight:700;font-size:15px">${esc(x.text)}</div><div class="px-wahl">${wahl.map(w=>{const an=p.i.teile[t][x.id]===w[0];return `<button aria-pressed="${an}" ${an?`style="background:${w[2][0]};border-color:${w[2][0]};color:${w[2][1]}"`:""} onclick="pxTeilSetzen('${k}','${t}','${x.id}','${w[0]}')">${w[1]}</button>`;}).join("")}</div></div>`).join("")}
+    <div class="px-fuss"><button class="btn-primary" onclick="pxFahrt('${k}')">Fertig</button></div>`;
+  main().scrollTop=y;
+}
+function pxTeilSetzen(k,t,id,w){
+  const p=pxHole(k);if(!p)return;
+  if(p.i.teile[t][id]===w)delete p.i.teile[t][id];else p.i.teile[t][id]=w;
+  p.i.entscheidung=null;pxSichern(p);pxTeil(k,t);
+}
+
+// ---- 5 Bewertung prüfen ----
+function pxBewerten(k){
+  const p=pxHole(k),R=p&&pxR(p.R);if(!R)return;
+  const a=praxsimAuswerten(R,p.i),y=PX.bewerten===k?main().scrollTop:0;PX.bewerten=k;
+  const zeile=(art,name,i)=>{const q=art+(i+1),n=a.noten[q];return `<div><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span style="font-weight:700;font-size:14.5px">${esc(name)}</span>${n<0?`<span class="meta">Nicht vorgekommen</span>`:p.i.noten[q]!==undefined?`<span class="meta">geändert</span>`:""}</div>
+    <div class="px-noten">${R.noten.map((x,j)=>`<button aria-pressed="${n===j}" ${n===j?`style="background:${PX_NOTE[j][0]};border-color:${PX_NOTE[j][0]};color:${PX_NOTE[j][1]}"`:""} onclick="pxNoteSetzen('${k}','${q}',${j})">${esc(x)}</button>`).join("")}</div></div>`;};
+  main().innerHTML=`<button class="btn-ghost" style="min-height:48px" onclick="PX.bewerten='';pxFahrt('${k}')">← Zurück zur Fahrt</button>
+    <div><h1>Bewertung prüfen</h1><div class="meta" style="margin-top:3px;line-height:1.4">Vorschlag aus deinen Notizen. Tippe eine andere Note an, wenn sie nicht passt. Nochmal auf die gewählte Note tippen heißt: nicht vorgekommen.</div></div>
+    ${a.hinweise.map(h=>`<div class="px-warn">${esc(h)}</div>`).join("")}
+    <div class="secttitel">Die 5 Bereiche</div>${R.bereiche.map((x,i)=>zeile("b",x,i)).join("")}
+    <div class="secttitel" style="margin-top:8px">Die 8 Situationen</div>${R.situationen.map((x,i)=>zeile("s",x,i)).join("")}
+    ${p.korr?`<div><div style="font-weight:700;font-size:14.5px;margin-bottom:5px">Grund der Korrektur (Pflicht)</div><input id="pxGrund" class="app-input" style="text-align:left" maxlength="300" value="${esc(p.korr.grund||"").replace(/"/g,"&quot;")}" oninput="pxGrundMerken('${k}',this.value)"></div>`:""}
+    <div class="px-fuss"><button class="btn-primary" onclick="pxWeiter('${k}')">Weiter zum Ergebnis</button></div>`;
+  main().scrollTop=y;
+}
+function pxGrundMerken(k,t){const p=pxHole(k);if(p&&p.korr){p.korr.grund=t;pxSichern(p);}}
+function pxNoteSetzen(k,q,j){
+  const p=pxHole(k),R=pxR(p.R),a=praxsimAuswerten(R,p.i);
+  const neu=a.noten[q]===j?-1:j;
+  if(neu===a.vorschlag[q])delete p.i.noten[q];else p.i.noten[q]=neu;
+  p.i.entscheidung=null;pxSichern(p);pxBewerten(k);
+}
+function pxWeiter(k){
+  const p=pxHole(k),R=pxR(p.R);PX.bewerten="";
+  if(p.korr&&String(p.korr.grund||"").trim().length<3){toast("Bitte den Grund der Korrektur eintragen.");const g=document.getElementById("pxGrund");if(g)g.focus();return;}
+  if(praxsimAuswerten(R,p.i).entscheidung_noetig)pxEntscheiden(k);else pxAbschluss(k,null);
+}
+function pxEntscheiden(k){
+  const p=pxHole(k),a=praxsimAuswerten(pxR(p.R),Object.assign({},p.i,{entscheidung:null}));
+  main().innerHTML=`<div>${pxMarke("Kritisch","#ffd24a","#2b2100")}</div><h1>Wie wertest du die Fahrt?</h1>
+    <div style="font-size:16px;line-height:1.4">${esc(a.grund)}</div><div class="meta" style="line-height:1.4">Hier entscheidest du. Dein Schüler sieht das Ergebnis danach sofort. „Bestanden“ steht dort als „Knapp bestanden“.</div>
+    <div class="px-fuss"><button class="btn-primary" style="background:#17663a;color:#fff" onclick="pxAbschluss('${k}','bestanden')">Bestanden</button><button class="btn-primary" style="background:#a3160f;color:#fff" onclick="pxAbschluss('${k}','nicht')">Nicht bestanden</button><button class="btn-ghost" style="align-self:stretch;min-height:48px" onclick="pxBewerten('${k}')">← Zurück zur Bewertung</button></div>`;
+  main().scrollTop=0;
+}
+function pxAbschluss(k,ent){
+  const p=pxHole(k);if(!p||p.stand==="fertig"){pxErgebnis(k);return;}
+  p.i.entscheidung=ent;p.ende=Date.now();p.stand="fertig";p.fehler="";pxSichern(p);
+  pxErgebnis(k);pxSenden(k);
+}
+
+// ---- 6 Ergebnis ----
+function pxLokalAnsicht(p){
+  const R=pxR(p.R),a=praxsimAuswerten(R,p.i),note=q=>a.noten[q]<0?null:R.noten[a.noten[q]];
+  return {ergebnis:a.ergebnis,ergebnis_text:PX_ERG[a.ergebnis][0],grund:a.grund,hinweise:a.hinweise,hinweis:R.hinweis,datum:p.datum,
+    bereiche:R.bereiche.map((t,i)=>({text:t,note:note("b"+(i+1)),wert:a.noten["b"+(i+1)]})),situationen:R.situationen.map((t,i)=>({text:t,note:note("s"+(i+1)),wert:a.noten["s"+(i+1)]})),
+    vor:R.vor.map(x=>({text:x.text,wert:p.i.teile.vor[x.id]||""})),nach:R.nach.map(x=>({text:x.text,wert:p.i.teile.nach[x.id]||""})),
+    grundaufgaben:R.grundaufgaben.aufgaben.filter(x=>p.i.teile.grund[x.id]).map(x=>({text:x.text,wert:p.i.teile.grund[x.id]})),
+    eintraege:a.liste.map(x=>({text:x.text,stufe:x.stufe,situation:x.s,bereich:x.bereich,situation_text:x.s?R.situationen[x.s-1]:"Während der Fahrt",bereich_text:x.bereich?R.bereiche[x.bereich-1]:(x.stufe==="G"?"Lob":"Sicherheit")}))};
+}
+function pxErgebnisHtml(v,oben){
+  const e=PX_ERG[v.ergebnis],kv=l=>l.map(x=>`<tr><td>${esc(x.text)}</td><td><b>${esc(PX_WERT[x.wert])}</b></td></tr>`).join("");
+  const no=l=>l.map(x=>`<tr><td>${esc(x.text)}</td><td>${x.note?pxMarke(x.note,PX_NOTE[x.wert][0],PX_NOTE[x.wert][1]):`<span class="meta">Nicht vorgekommen</span>`}</td></tr>`).join("");
+  const feld=(i,j)=>["K","S","L"].map(st=>{const n=v.eintraege.filter(x=>x.situation===i&&x.bereich===j&&x.stufe===st).length;return n?`<b style="background:${PX_STUFE[st][1]};color:${PX_STUFE[st][2]};border-radius:4px;padding:1px 4px">${n>1?n:""}${st}</b>`:"";}).join(" ");
+  return `<div class="px-kopf" style="background:${e[1]};color:${e[2]}"><div style="font-size:13.5px;font-weight:600">${oben}</div><h1 style="margin:4px 0">${esc(v.ergebnis_text)}</h1><div style="font-size:15.5px;line-height:1.35">${esc(v.grund)}</div></div>
+    ${v.korrigiert_am?`<div class="px-warn">Korrigiert am ${pxTag(v.korrigiert_am)}${v.korrektur_grund?": "+esc(v.korrektur_grund):""}</div>`:""}
+    ${(v.hinweise||[]).map(h=>`<div class="hint">${esc(h)}</div>`).join("")}
+    <div class="card"><div class="eyebrow">Teile</div><table class="px-tab">${kv(v.vor)}${v.grundaufgaben.length?kv(v.grundaufgaben):"<tr><td>Grundaufgaben</td><td><b>Nicht eingetragen</b></td></tr>"}${kv(v.nach)}</table></div>
+    <div class="card"><div class="eyebrow">Die 5 Bereiche</div><table class="px-tab">${no(v.bereiche)}</table></div>
+    <div class="card"><div class="eyebrow">Die 8 Situationen</div><table class="px-tab">${no(v.situationen)}</table></div>
+    ${["K","S","L","G"].map(st=>{const l=v.eintraege.filter(x=>x.stufe===st);return l.length?`<div class="card"><div class="eyebrow">${PX_STUFE[st][3]} (${l.length})</div>${l.map(x=>`<div style="border-top:1px solid var(--line);padding:8px 0;margin-top:6px"><div style="font-weight:700;font-size:14.5px">${esc(x.text)}</div><div class="meta">${esc(x.situation_text)} · ${esc(x.bereich_text)}</div></div>`).join("")}</div>`:"";}).join("")}
+    <details class="card px-details"><summary>Übersicht als Tabelle</summary><div style="overflow-x:auto"><table class="px-matrix"><tr><th></th>${v.bereiche.map(b=>`<th>${esc(b.text)}</th>`).join("")}</tr>${v.situationen.map((s,i)=>`<tr><td>${esc(s.text)}</td>${v.bereiche.map((_,j)=>`<td>${feld(i+1,j+1)}</td>`).join("")}</tr>`).join("")}</table></div><div class="meta" style="margin-top:6px">K = K.-o., S = schwer, L = leicht</div></details>
+    <div class="meta" style="font-weight:600">${esc(v.hinweis)}</div>`;
+}
+function pxErgebnis(k){
+  const s=PX.fertig[k],p=pxHole(k);
+  if(!s&&!p){pxHeim();return;}
+  PX.offen="ergebnis:"+k;
+  const v=s||pxLokalAnsicht(p);
+  main().innerHTML=`<button class="btn-ghost" style="min-height:48px" onclick="pxHeim()">← Hauptmenü</button>
+    ${s?(s.demo?`<div class="hint">Demo-Zugang: Das Ergebnis wurde nicht gespeichert.</div>`:`<div class="hint">✓ Gespeichert. Dein Schüler sieht das Ergebnis jetzt in seiner App.</div>`)
+      :`<div class="px-warn"><b>Vorläufig.</b> ${p.fehler?esc(p.fehler):PX.sendet[k]?"Wird gesendet …":"Noch nicht gesendet. Das Protokoll ist auf deinem Gerät gesichert und wird gesendet, sobald du wieder Netz hast."}</div>`}
+    ${pxErgebnisHtml(v,"Prüfungssimulation vom "+pxTag(v.datum))}
+    ${!s?`<button class="btn-primary" onclick="pxSendenKnopf('${k}')">Jetzt senden</button>`:""}
+    ${!s?`<button class="btn-ghost" style="min-height:48px" onclick="pxWiederOeffnen('${k}')">Bewertung noch ändern</button>`:""}
+    ${s&&!s.demo&&s.id?`<button class="btn-ghost" style="min-height:48px" onclick="pxKorrigieren('${k}')">Korrigieren (nur heute)</button>`:""}`;
+  main().scrollTop=0;
+}
+function pxWiederOeffnen(k){
+  const p=pxHole(k);if(!p||PX.sendet[k])return;
+  p.stand="fahrt";p.i.entscheidung=null;pxSichern(p);pxBewerten(k);
+}
+
+// ---- Senden ----
+async function pxSenden(k){
+  const p=pxHole(k);if(!p||p.stand!=="fertig"||PX.sendet[k])return false;
+  PX.sendet[k]=true;
+  let d=null;
+  try{
+    d=p.korr?await jpost("fahrlehrer/praxsim/korrektur",{id:p.korr.id,fassung:p.korr.fassung,grund:p.korr.grund,inhalt:p.i})
+      :await jpost("fahrlehrer/praxsim/abgeben",{schluessel:p.k,fahrstunde_id:p.fid,schueler_id:p.sid,start:p.start,ende:p.ende,regelwerk:p.R,inhalt:p.i});
+  }catch(e){d=null;}
+  delete PX.sendet[k];
+  const da=PX.offen==="ergebnis:"+k&&document.querySelector(".px-kopf");
+  if(d&&d.ok&&d.protokoll){PX.fertig[k]=d.protokoll;pxLoeschen(k);if(da)pxErgebnis(k);return true;}
+  if(d&&d.demo){PX.fertig[k]=Object.assign(pxLokalAnsicht(p),{demo:true});pxLoeschen(k);if(da)pxErgebnis(k);return true;}
+  const q=pxHole(k);
+  if(q){q.fehler=(d&&!d.stoerung&&d.fehler)?d.fehler:"";pxSichern(q);if(da&&FL)pxErgebnis(k);}   // nie verwerfen
+  return false;
+}
+async function pxSendenKnopf(k){const ok=await pxSenden(k);if(!ok&&FL)toast(FEHLERTEXT||"Noch nicht gesendet.");if(!(PX.offen==="ergebnis:"+k&&document.querySelector(".px-kopf"))&&document.getElementById("pxHeute"))pxHeute();}
+let PX_LAEUFT=false;
+async function pxNachsenden(){
+  if(PX_LAEUFT||!FL||!TOKEN)return;PX_LAEUFT=true;
+  try{for(const p of pxListe()){if(!FL)break;if(!p.gemeldet&&!p.korr)await pxMelden(p.k);if(p.stand==="fertig")await pxSenden(p.k);}}finally{PX_LAEUFT=false;}
+}
+window.addEventListener("online",()=>{pxNachsenden();});
+window.addEventListener("fuchs:reaktiviert",()=>{pxNachsenden();});
+setInterval(()=>{if(FL&&TOKEN&&pxListe().some(p=>!p.fehler&&(p.stand==="fertig"||(!p.gemeldet&&!p.korr))))pxNachsenden();},45000);
+
+// ---- Korrektur am selben Tag ----
+function pxKorrigieren(k){
+  const s=PX.fertig[k];if(!s||!s.id)return;
+  const alt=pxListe().find(p=>p.korr&&p.korr.id===s.id);if(alt){pxFahrt(alt.k);return;}
+  if(!pxR(s.regelwerk)){toast("Regelwerk nicht geladen.");return;}
+  const p={k:pxSchluessel(),fl:FL,fid:s.fahrstunde_id,sid:s.schueler_id,art:s.art,klasse:s.klasse,datum:s.datum,beginn:s.beginn,dauer:s.dauer,start:Date.now(),R:s.regelwerk,
+    i:JSON.parse(JSON.stringify(s.inhalt)),stand:"fahrt",gemeldet:true,fehler:"",korr:{id:s.id,fassung:s.fassung,grund:""}};
+  pxSichern(p);pxFahrt(p.k);
+}
+
+// ---- Schülerakte ----
+async function pxAkteLaden(nummer){
+  const ziel=AKTE,d=await jpost("fahrlehrer/praxsim/liste",{nummer});
+  if(AKTE!==ziel||!AKTE)return;
+  AKTE.praxsim=(d&&d.ok&&d.protokolle)||[];
+  AKTE.praxsim.forEach(x=>{PX.fertig["s"+x.id]=x;});
+  const el=document.getElementById("aktePraxsim");if(el)el.innerHTML=pxAkteHtml(AKTE.praxsim);
+}
+function pxAkteHtml(l){
+  if(!l||!l.length)return "";
+  return `<div class="card"><div class="eyebrow">🏁 Prüfungssimulation (Praxis)</div>${l.map(x=>`<button class="px-kn" style="margin-top:7px" onclick="pxAkteAuf(${Number(x.id)})"><span>${pxTag(x.datum)}<br><small>${esc(x.grund)}</small></span>${pxMarke(x.ergebnis_text,PX_ERG[x.ergebnis][1],PX_ERG[x.ergebnis][2])}</button>`).join("")}</div>`;
+}
+async function pxAkteAuf(id){
+  const x=PX.fertig["s"+id];if(!x)return;PX.offen="";
+  if(x.korrigierbar)await pxLaden();
+  main().innerHTML=`<button class="btn-ghost" style="min-height:48px" onclick="navSub('konto')">← Schülerkonto</button>${pxErgebnisHtml(x,"Prüfungssimulation vom "+pxTag(x.datum)+" · "+esc(x.fahrlehrer))}
+    ${x.korrigierbar?`<button class="btn-ghost" style="min-height:48px" onclick="pxKorrigieren('s${id}')">Korrigieren (nur heute)</button>`:""}`;
+  main().scrollTop=0;
+}
+// ================= Ende Prüfungssimulation =================
 
 // ================= Personalakte: Dokumente (14.12.2026, Stufe 1) =================
 // Nur angehaengt: die bestehenden Funktionen werden umhuellt, nicht umgeschrieben.

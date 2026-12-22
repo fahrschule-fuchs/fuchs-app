@@ -1894,6 +1894,7 @@ function sdSeiteHTML(d) {
     + (hatTermin ? "" : frei)
     + sdTerminHTML(d)
     + (hatTermin ? frei : "")
+    + sdPraxsimHTML(d)   // 22.12.2026: neues Ergebnis der Prüfungssimulation (Praxis)
     + sdAufgabenHTML(d)
     + sdSimHTML(d)
     + sdFortschrittHTML(d)
@@ -5719,6 +5720,103 @@ let ausbStand = {};
 let ausbKlasseEcht = "";  // echte Klasse laut Fahrschulmanager (z. B. B197) – nur fürs Etikett
 let ausbFilter = "alle";   // alle | offen | sicher
 
+// ── Prüfungssimulation (Praxis) – 22.12.2026, Klaus Thiele ───
+// Auswertung der Simulation, die der Fahrlehrer während einer Fahrstunde erfasst.
+// Alles kommt fertig bewertet vom Server ("praxsim/liste"); hier wird nur gezeigt.
+let pxDaten = null;            // Liste der Auswertungen, neueste zuerst
+let pxFuer = "";              // zu welcher Anmeldung gehört sie? Nach dem Abmelden nichts Altes zeigen
+const PX_ERG = { bestanden: ["#17663a", "#fff"], knapp: ["#ffd24a", "#2b2100"], nicht: ["#a3160f", "#fff"] };
+const PX_STUFE = { K: ["#a3160f", "#fff", "K.-o.-Fehler"], S: ["#F67B32", "#1d1108", "Schwere Fehler"], L: ["#ffe08a", "#2b2100", "Leichte Fehler"], G: ["#17663a", "#fff", "Besonders gut"] };
+const PX_NOTE = [["#17663a", "#fff"], ["#cfe8d8", "#10462a"], ["#ffd24a", "#2b2100"], ["#a3160f", "#fff"]];
+const PX_WERT = { ok: "In Ordnung", fehler: "Fehler", geschafft: "Geschafft", wiederholt: "Bei Wiederholung geschafft", nicht: "Nicht geschafft", "": "Nicht eingetragen" };
+const pxMarke = (t, bg, fg) => `<span style="flex:none; display:inline-block; font-size:12.5px; font-weight:800; padding:3px 9px; border-radius:7px; white-space:nowrap; background:${bg}; color:${fg};">${esc(t)}</span>`;
+
+async function pxHolen() {
+  if (!token) { pxDaten = null; return null; }
+  if (pxFuer !== token) { pxDaten = null; pxFuer = token; }
+  try {
+    const r = await fetch("praxsim/liste", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+    const d = await r.json();
+    if (d && d.ok) { pxDaten = d.protokolle || []; return pxDaten; }
+  } catch (e) {}
+  return null;
+}
+
+// Hinweis auf der Startseite, solange ein Ergebnis noch nicht angesehen ist
+function sdPraxsimHTML(d) {
+  const p = d && d.praxsim;
+  if (!p || !p.id || !PX_ERG[p.ergebnis]) return "";
+  return `<div class="sd-karte betont" id="sdPraxsim" role="button" tabindex="0" style="cursor:pointer;" onclick="pxOeffnen(${Number(p.id)})">
+      <div class="sd-eyebrow">Prüfungssimulation (Praxis)</div>
+      <div style="display:flex; align-items:center; gap:10px; margin-top:6px;">
+        <div class="sd-gross" style="flex:1; min-width:0; font-size:17px; margin:0;">${p.korrigiert ? "Dein Ergebnis wurde korrigiert" : "Dein Ergebnis ist da"}</div>
+        ${pxMarke(p.ergebnis_text, PX_ERG[p.ergebnis][0], PX_ERG[p.ergebnis][1])}</div>
+      <div class="sd-meta">Fahrt vom ${ttDatum(p.datum)} · Auswertung ansehen →</div>
+    </div>`;
+}
+
+// Liste im Bereich "Ausbildung"
+function pxListeHTML(l) {
+  if (!l || !l.length) return "";
+  return `<div class="card" style="cursor:default;"><div class="eyebrow">Prüfungssimulation (Praxis)</div>
+    ${l.map(p => `<button onclick="pxOeffnen(${Number(p.id)})" style="width:100%; min-height:56px; display:flex; align-items:center; gap:10px; text-align:left; background:none; border:none; border-top:1px solid var(--line); padding:10px 0; margin-top:8px; font-family:inherit; color:var(--dark); cursor:pointer;">
+      <span style="flex:1; min-width:0;"><b style="font-size:14.5px;">${ttDatum(p.datum)}</b>${p.neu ? ' <span style="color:var(--orange); font-size:12.5px; font-weight:800;">• neu</span>' : ""}<br><span style="font-size:12.5px; color:var(--gray); line-height:1.3;">${esc(p.grund)}</span></span>
+      ${pxMarke(p.ergebnis_text, PX_ERG[p.ergebnis][0], PX_ERG[p.ergebnis][1])}<span aria-hidden="true" style="color:var(--orange);">›</span></button>`).join("")}
+    <div class="meta" style="margin-top:8px; font-size:12px;">${esc(l[0].hinweis)}</div></div>`;
+}
+async function pxAusbildungFuellen() {
+  const zeige = () => { const el = document.getElementById("pxAusbildung"); if (el) { el.innerHTML = pxListeHTML(pxDaten); el.style.display = el.innerHTML ? "block" : "none"; } };
+  if (pxDaten && pxFuer === token) zeige();
+  await pxHolen();
+  zeige();
+}
+
+async function pxOeffnen(id) {
+  if (pxFuer !== token) pxDaten = null;
+  let p = (pxDaten || []).find(x => x.id === id);
+  if (!p || p.neu) { await pxHolen(); p = (pxDaten || []).find(x => x.id === id); }
+  if (!p) { alert("Die Auswertung konnte gerade nicht geladen werden. Bitte später noch einmal versuchen."); return; }
+  aktiv = null;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("aktiv", b.dataset.tab === "ausbildung"));
+  const e = PX_ERG[p.ergebnis];
+  const kv = l => l.map(x => `<div class="px-z"><span>${esc(x.text)}</span><b>${esc(PX_WERT[x.wert])}</b></div>`).join("");
+  const no = l => l.map(x => `<div class="px-z"><span>${esc(x.text)}</span>${x.note ? pxMarke(x.note, PX_NOTE[x.wert][0], PX_NOTE[x.wert][1]) : '<span class="meta">Nicht vorgekommen</span>'}</div>`).join("");
+  const feld = (i, j) => ["K", "S", "L"].map(st => { const n = p.eintraege.filter(x => x.situation === i && x.bereich === j && x.stufe === st).length;
+    return n ? `<b style="background:${PX_STUFE[st][0]}; color:${PX_STUFE[st][1]}; border-radius:4px; padding:1px 4px;">${n > 1 ? n : ""}${st}</b>` : ""; }).join(" ");
+  const karte = (t, inhalt) => `<div class="card" style="cursor:default;"><div class="eyebrow">${t}</div>${inhalt}</div>`;
+  main.innerHTML = `<div id="pxErgebnis" style="display:flex; flex-direction:column; gap:14px;">
+    <style>.px-z{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--line); font-size:14px; color:var(--dark);} .eyebrow+.px-z{border-top:none;} .px-z b{text-align:right;}
+      .px-m{width:100%; border-collapse:collapse; font-size:12px; color:var(--dark);} .px-m th,.px-m td{border:1px solid var(--line); padding:6px 3px; text-align:center;} .px-m th:first-child,.px-m td:first-child{text-align:left;}</style>
+    <button class="btn-ghost" style="min-height:44px;" onclick="waehleTab('ausbildung','Fortschritt')">← Ausbildung</button>
+    <div style="border-radius:16px; padding:20px 18px; background:${e[0]}; color:${e[1]};">
+      <div style="font-size:14px; font-weight:600;">Deine Prüfungssimulation vom ${ttDatum(p.datum)}</div>
+      <h1 style="color:inherit; font-size:30px; line-height:1.1; margin:5px 0;">${esc(p.ergebnis_text)}</h1>
+      <div style="font-size:16px; line-height:1.35;">${esc(p.grund)}</div></div>
+    ${p.korrigiert_am ? `<div class="hint"><b>Korrigiert am ${ttDatum(p.korrigiert_am)}</b>${p.korrektur_grund ? ": " + esc(p.korrektur_grund) : ""}</div>` : ""}
+    <div class="meta" style="font-weight:600; color:var(--dark);">${esc(p.hinweis)}</div>
+    <div class="meta">${esc(p.art_text)} um ${esc(p.beginn)} Uhr${p.fahrlehrer ? " mit " + esc(p.fahrlehrer) : ""} · Klasse ${esc(p.klasse)}</div>
+    ${(p.hinweise || []).map(h => `<div class="hint">${esc(h)}</div>`).join("")}
+    ${karte("Vor der Fahrt", kv(p.vor))}
+    ${karte("Grundaufgaben", p.grundaufgaben.length ? kv(p.grundaufgaben) : '<div class="px-z"><span>Keine eingetragen</span></div>')}
+    ${karte("Nach der Fahrt", kv(p.nach))}
+    ${karte("Die 5 Bereiche", no(p.bereiche))}
+    ${karte("Die 8 Situationen", no(p.situationen))}
+    ${["K", "S", "L", "G"].map(st => { const l = p.eintraege.filter(x => x.stufe === st); return l.length ? karte(`${PX_STUFE[st][2]} (${l.length})`, l.map(x => `<div class="px-z" style="display:block;"><b style="display:block; text-align:left;">${esc(x.text)}</b><span class="meta">${esc(x.situation_text)} · ${esc(x.bereich_text)}</span></div>`).join("")) : ""; }).join("")}
+    <details class="card" id="pxMatrix"><summary style="min-height:44px; display:flex; align-items:center; font-weight:700; color:var(--dark);">Übersicht als Tabelle</summary>
+      <div style="overflow-x:auto;"><table class="px-m"><tr><th></th>${p.bereiche.map(b => `<th>${esc(b.text)}</th>`).join("")}</tr>
+      ${p.situationen.map((s, i) => `<tr><td>${esc(s.text)}</td>${p.bereiche.map((_, j) => `<td>${feld(i + 1, j + 1)}</td>`).join("")}</tr>`).join("")}</table></div>
+      <div class="meta" style="margin-top:6px;">K = K.-o., S = schwer, L = leicht</div></details>
+  </div>`;
+  main.scrollTop = 0;
+  if (p.neu) {
+    try {
+      const r = await fetch("praxsim/angesehen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, id }) });
+      const d = await r.json();
+      if (d && d.ok) { p.neu = false; if (startDaten) startDaten.praxsim = null; }
+    } catch (err) {}
+  }
+}
+
 async function renderAusbildung() {
   aktiv = null;
   if (!token) {
@@ -5746,7 +5844,8 @@ async function renderAusbildung() {
       if (!rk.ok) {
         main.innerHTML = `<h1>Meine Ausbildung</h1>
           <div class="hint">Deine Ausbildungskarte (Klasse ${esc(klasse)}) wird gerade vorbereitet –
-          schau bald wieder rein. 🦊</div>`;
+          schau bald wieder rein. 🦊</div><div id="pxAusbildung" style="display:none;"></div>`;
+        pxAusbildungFuellen();
         return;
       }
       ausbKataloge[klasse] = (await rk.json()).katalog;
@@ -5757,7 +5856,8 @@ async function renderAusbildung() {
   } catch (e) {
     main.innerHTML = `<h1>Meine Ausbildung</h1>
       <div class="hint">Ich konnte deinen Ausbildungsstand gerade nicht laden. Versuch es gleich nochmal –
-      oder frag kurz in deiner Filiale nach.</div>`;
+      oder frag kurz in deiner Filiale nach.</div><div id="pxAusbildung" style="display:none;"></div>`;
+    pxAusbildungFuellen();
   }
 }
 
@@ -5796,7 +5896,8 @@ function zeichneAusbildung() {
       </div>
       <div class="bar" style="margin-top:10px; height:9px; background:#F3D9C6;"><div style="width:${pct}%; background:var(--green);"></div></div>
       <div style="font-size:12.5px; color:var(--gray); margin-top:8px;">${begonnen} schon in Arbeit · noch ${gesamt - sicher} bis zur vollen Prüfungsreife</div>
-    </div>`;
+    </div>
+    <div id="pxAusbildung" style="display:none;"></div>`;
 
   if (inUebung.length) {
     h += `<div class="card" style="border-left:4px solid var(--orange);">
@@ -5869,6 +5970,7 @@ function zeichneAusbildung() {
   // Eigener Container (nicht direkt Flex-Kind von #main), sonst quetscht die
   // Flex-Spalte die overflow:hidden-Karten zu dünnen Balken zusammen.
   main.innerHTML = `<div style="display:flex; flex-direction:column; gap:14px;">${h}</div>`;
+  pxAusbildungFuellen();   // 22.12.2026: Prüfungssimulation (Praxis)
 }
 
 // ── Fahrstunden (Ansicht + Buchungsanfrage) ──────────────────
