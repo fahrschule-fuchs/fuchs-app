@@ -1103,7 +1103,7 @@ function renderHomeAlt() {
         <div style="font-size:12px; color:var(--gray);">dein Fahr-Fortschritt</div>
       </div>
     </div>
-    <div class="hint">ℹ️ Die Online-Theorie ist eine <b>Ergänzung</b> und ersetzt nicht den Pflicht-Theorieunterricht in deiner Filiale.</div>`;
+    ${lkHinweisHTML()}`;
   const bi = document.getElementById("bildInput");
   if (bi) bi.onchange = bildGewaehlt;
   if (token) { ladeKonto(); ladeTheorie(); }
@@ -2645,7 +2645,7 @@ async function renderListe() {
   main.innerHTML = `
     <h1 style="margin-bottom:2px;">Online-Theorie</h1>
     <div class="meta" id="lrnStand" style="margin-top:0;">Lektionen werden geladen …</div>
-    <div class="hint" style="margin-top:10px;">ℹ️ Ergänzung – ersetzt nicht den Pflicht-Theorieunterricht in deiner Filiale.</div>
+    ${lkHinweisHTML("margin-top:10px;")}
     <div id="lkListe" style="margin-top:4px;"><div class="meta">Lädt …</div></div>`;
   main.scrollTop = 0;
   await lkListeLaden();
@@ -2655,7 +2655,7 @@ async function renderListe() {
   if (!lkStatus.sichtbar || !lkStatus.lektionen.length) {
     if (st) st.textContent = "Video mit Fragen – danach ein kurzer Abschlusstest.";
     el.innerHTML = `<div class="card" style="cursor:default">${token
-      ? "Die Online-Theorie erscheint hier, sobald sie für dich freigeschaltet ist."
+      ? (lkStatus.fehler ? LK_LADEFEHLER : "Die Online-Theorie erscheint hier, sobald sie für dich freigeschaltet ist.")
       : "Melde dich in der App an, um die Online-Theorie zu sehen."}</div>`;
     return;
   }
@@ -2729,7 +2729,7 @@ function renderPlayer(nr) {
     ${l.untertitel ? `<button class="btn-ghost" id="utKnopf" onclick="untertitelUmschalten()"
       style="width:100%; margin-top:2px; display:none;">Untertitel einschalten</button>` : ""}
     <div class="done-note" id="doneNote" style="display:${f?.done ? "block" : "none"}">✓ Als angesehen markiert</div>
-    <div class="hint">ℹ️ Ergänzung – ersetzt nicht den Pflicht-Theorieunterricht in deiner Filiale.</div>`;
+    ${lkHinweisHTML()}`;
   const v = document.getElementById("player");
   // Untertitel werden nachgeladen und sind standardmaessig AUS.
   if (l.untertitel) untertitelAnhaengen(v, l);
@@ -2766,6 +2766,17 @@ function renderPlayer(nr) {
 // deshalb fuer <video>/<img> die absolute Adresse.
 const LK_BASIS = /^\/app(\/|$)/.test(location.pathname) && /^https?:$/.test(location.protocol) ? "" : "https://app.fahrsyn.de/app/";
 let lkStatus = { geladen: false, sichtbar: false, lektionen: [], fuer: null };
+// 1.22 (22.12.2026, Benjamin): Der Hinweis im Reiter Online-Theorie kommt vom Server (Feld "hinweis" der
+// Lektionsliste) und laesst sich dort ohne Store-Update aendern. Ohne Feld (alter Server, offline): kein Hinweis.
+function lkHinweisText() {
+  const h = (lkStatus.geladen && lkStatus.fuer === token && lkStatus.hinweis) || "";
+  return h ? "ℹ️ " + esc(h) : "";
+}
+function lkHinweisHTML(stil) {
+  const t = lkHinweisText();
+  return `<div class="hint lk-hinweis" style="${stil || ""}${t ? "" : "display:none;"}">${t}</div>`;
+}
+const LK_LADEFEHLER = "Die Online-Theorie konnte nicht geladen werden – bitte später erneut versuchen.";
 let lkAktiv = null;      // { l, stand, v, ... } der offenen Lektion
 async function lkPost(pfad, daten) {
   const r = await fetch("lektionen/" + pfad, {
@@ -2788,10 +2799,14 @@ async function lkListeLaden() {
   if (!token) { lkStatus = { geladen: true, sichtbar: false, lektionen: [], fuer: token }; return lkStatus; }
   try {
     const d = await lkPost("liste");
-    lkStatus = { geladen: true, sichtbar: !!(d && d.sichtbar), lektionen: (d && d.lektionen) || [], fuer: token };
+    lkStatus = { geladen: true, sichtbar: !!(d && d.sichtbar), lektionen: (d && d.lektionen) || [], fuer: token,
+      hinweis: (d && typeof d.hinweis === "string") ? d.hinweis.trim().slice(0, 300) : "" };
   } catch (e) {
-    lkStatus = { geladen: true, sichtbar: false, lektionen: [], fuer: token };
+    // 1.22: Netz- oder Serverfehler (nicht "nicht angemeldet") klar als Ladefehler zeigen
+    lkStatus = { geladen: true, sichtbar: false, lektionen: [], fuer: token, hinweis: "",
+      fehler: !e.status || e.status >= 500 };
   }
+  document.querySelectorAll(".lk-hinweis").forEach(h => { const t = lkHinweisText(); h.innerHTML = t; h.style.display = t ? "" : "none"; });
   // 1.20: Lektionsstand auf der Rueckfall-Startseite auffrischen
   const hz = document.getElementById("lkHomeZahl"), hb = document.getElementById("lkHomeBalken");
   if (hz) hz.textContent = lkZaehlText();
@@ -2817,8 +2832,8 @@ async function renderLektionen() {
   if (lkHerkunft !== "kachel") return;
   const el = document.getElementById("lkListe");
   if (!el) return;
-  if (!lkStatus.sichtbar) { el.innerHTML = '<div class="card" style="cursor:default">Für dich sind gerade keine Lektionen freigeschaltet.</div>'; return; }
-  el.innerHTML = lkListeHTML(lkStatus.lektionen) + '<div class="hint">ℹ️ Ergänzung – ersetzt nicht den Pflicht-Theorieunterricht in deiner Filiale.</div>';
+  if (!lkStatus.sichtbar) { el.innerHTML = '<div class="card" style="cursor:default">' + (lkStatus.fehler ? LK_LADEFEHLER : "Für dich sind gerade keine Lektionen freigeschaltet.") + '</div>'; return; }
+  el.innerHTML = lkListeHTML(lkStatus.lektionen) + lkHinweisHTML();
 }
 
 // 20.12.2026 (1.20): Eine Liste fuer Kachel und Reiter "Lernen" - Reihenfolge wie vom

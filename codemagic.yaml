@@ -15,7 +15,7 @@ workflows:
         # Update hochzaehlen - Apple nimmt keine zweite Fassung mit derselben
         # Nummer an. Aendern laesst sich das hier oder in der
         # Codemagic-Oberflaeche unter "Environment variables".
-        APP_VERSION: "1.21"
+        APP_VERSION: "1.22"
         IOS_DIR: "apps/schueler/ios/App"
         XCODE_PROJECT: "apps/schueler/ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
@@ -86,12 +86,18 @@ workflows:
               "Theorie-Lektionen: Vollbild (1.21)": "function lkVollbild(",
               "Vollbild: Frage als Overlay ueber dem Video (1.21)": "body.lk-vollbild.lk-vb-frage .lk-rahmen video{object-position:left center;}",
               "Vollbild schliesst bei Android-Zurueck (1.21)": "lkVollbildZurueck()",
+              # 1.22 (22.12.2026): Hinweis im Reiter Online-Theorie kommt vom Server, Ladefehler klar
+              "Online-Theorie: Hinweis vom Server (1.22)": "function lkHinweisHTML(",
+              "Online-Theorie: Ladefehler-Text (1.22)": "Die Online-Theorie konnte nicht geladen werden",
               "Zwei Lern-Kacheln: Online-Theorie + Theoriefragen (1.20)": '"Online-Theorie", "Lektionen mit Video & Test"',
           }
           fehlt = [name for name, marke in noetig.items() if marke not in s]
           # 1.20: Die alte Rueckfall-Liste der Kurzvideos darf nicht mehr im Paket stecken
           if "Theorievideo_01_Persoenliche-Voraussetzungen_Pilot.mp4" in s:
               fehlt.append("ausgebaut, aber noch drin: alte Videoliste (1.20)")
+          # 1.22: Der feste Ergaenzungs-Satz kommt nicht mehr aus der App, sondern vom Server
+          if "ersetzt nicht den Pflicht-Theorieunterricht in deiner Filiale" in s:
+              fehlt.append("ausgebaut, aber noch drin: fester Online-Theorie-Hinweis (1.22)")
           # 26.11.2026: Die Huelle schickt die App-Version mit (Update-Hinweis 1.17)
           if "X-App-Version" not in io.open("apps/schueler/www/fuchs-native.js", encoding="utf-8").read():
               fehlt.append("App-Version in fuchs-native.js (1.17)")
@@ -281,10 +287,10 @@ workflows:
         - google_credentials
       vars:
         VERSION_OFFSET: 100
-        VERSION_NAME: "1.21"
+        VERSION_NAME: "1.22"
         # 1.21 (Nachtrag 23, Benjamin): versionCode fest auf 119 statt 100 + Build-Nummer.
-        # Fuer das naechste Release wieder entfernen oder hochsetzen.
-        VERSION_CODE: "119"
+        # 1.22 (22.12.2026, Benjamin): fest 120 (> 119). Fuer das naechste Release wieder hochsetzen.
+        VERSION_CODE: "120"
       node: 22
       java: 21
 
@@ -363,12 +369,18 @@ workflows:
               "Theorie-Lektionen: Vollbild (1.21)": "function lkVollbild(",
               "Vollbild: Frage als Overlay ueber dem Video (1.21)": "body.lk-vollbild.lk-vb-frage .lk-rahmen video{object-position:left center;}",
               "Vollbild schliesst bei Android-Zurueck (1.21)": "lkVollbildZurueck()",
+              # 1.22 (22.12.2026): Hinweis im Reiter Online-Theorie kommt vom Server, Ladefehler klar
+              "Online-Theorie: Hinweis vom Server (1.22)": "function lkHinweisHTML(",
+              "Online-Theorie: Ladefehler-Text (1.22)": "Die Online-Theorie konnte nicht geladen werden",
               "Zwei Lern-Kacheln: Online-Theorie + Theoriefragen (1.20)": '"Online-Theorie", "Lektionen mit Video & Test"',
           }
           fehlt = [name for name, marke in noetig.items() if marke not in s]
           # 1.20: Die alte Rueckfall-Liste der Kurzvideos darf nicht mehr im Paket stecken
           if "Theorievideo_01_Persoenliche-Voraussetzungen_Pilot.mp4" in s:
               fehlt.append("ausgebaut, aber noch drin: alte Videoliste (1.20)")
+          # 1.22: Der feste Ergaenzungs-Satz kommt nicht mehr aus der App, sondern vom Server
+          if "ersetzt nicht den Pflicht-Theorieunterricht in deiner Filiale" in s:
+              fehlt.append("ausgebaut, aber noch drin: fester Online-Theorie-Hinweis (1.22)")
           # 26.11.2026: Die Huelle schickt die App-Version mit (Update-Hinweis 1.17)
           if "X-App-Version" not in io.open("apps/schueler/www/fuchs-native.js", encoding="utf-8").read():
               fehlt.append("App-Version in fuchs-native.js (1.17)")
@@ -505,10 +517,15 @@ workflows:
                     "function lkBlockZeigen(", "async function lkTestStarten(", "const LK_BASIS = ",
                     # 1.20: Reiter "Lernen" = Theorie-Lektionen, Lektionsstand auf der Startseite
                     "function lkListeHTML(", "function lkZurListe()", "function sdLektionenHTML(",
+                    # 1.22: Hinweis im Reiter Online-Theorie vom Server, Ladefehler klar
+                    "function lkHinweisHTML(", "Die Online-Theorie konnte nicht geladen werden",
                     '"Online-Theorie", "Lektionen mit Video & Test"')
           fehlt = [w for w in noetig if w not in h]
           if "Theorievideo_01_Persoenliche-Voraussetzungen_Pilot.mp4" in h:
               fehlt.append("ausgebaut, aber noch drin: alte Videoliste (1.20)")
+          # 1.22: Der feste Ergaenzungs-Satz kommt nicht mehr aus der App, sondern vom Server
+          if "ersetzt nicht den Pflicht-Theorieunterricht in deiner Filiale" in h:
+              fehlt.append("ausgebaut, aber noch drin: fester Online-Theorie-Hinweis (1.22)")
           if "X-App-Version" not in z.read("base/assets/public/fuchs-native.js").decode("utf-8", "ignore"):
               fehlt.append("App-Version in fuchs-native.js (1.17)")
           print("Oberflaeche im Paket:", len(h), "Zeichen")
