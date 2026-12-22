@@ -310,8 +310,9 @@
   .lk-ergebnis.schlecht{border-left:5px solid #D64545;}
   /* 21.12.2026 (Benjamin, Nachtrag 22): Vollbild fuer den Lektions-Player. Eigener Layer per CSS
      (iPhone kennt kein Element-Vollbild; das native Video-Vollbild zeigt unsere Fragen nicht).
-     Android/Rechner: zusaetzlich requestFullscreen + Querformat. Frage/"Bist du noch da?" liegen
-     im Vollbild NEBEN (quer) bzw. UNTER (hoch) dem Video - die Tafeln bleiben sichtbar. */
+     Android/Rechner: zusaetzlich requestFullscreen + Querformat. Frage/Lernspiel/"Bist du noch da?"
+     liegen im Vollbild als Overlay UEBER dem Video (1.21, Nachtrag 23): das Video bleibt bildschirmfuellend,
+     rueckt nur nach links (quer) bzw. oben (hoch), damit die Tafel neben/ueber der Frage sichtbar bleibt. */
   .lk-vb-knopf{position:absolute; right:8px; bottom:8px; width:40px; height:40px; border-radius:10px; border:none;
     background:rgba(0,0,0,.55); color:#fff; font-size:22px; line-height:1; cursor:pointer; z-index:2; padding:0;
     display:flex; align-items:center; justify-content:center; font-family:inherit;}
@@ -338,7 +339,7 @@
     white-space:nowrap; pointer-events:none;}
   body.lk-vollbild .lk-sperre{position:fixed; left:50%; top:calc(14px + env(safe-area-inset-top)); transform:translateX(-50%); z-index:9003; max-width:90vw;}
   /* Frage im Vollbild */
-  body.lk-vollbild .lk-ueber{position:fixed; z-index:9002; overflow-y:auto; -webkit-overflow-scrolling:touch; background:#1A1A1A;
+  body.lk-vollbild .lk-ueber{position:fixed; z-index:9002; overflow-y:auto; -webkit-overflow-scrolling:touch; background:rgba(20,20,20,.72);
     padding:12px calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) 12px;}
   body.lk-vollbild .lk-frage{max-width:640px; margin:auto 0;}
   body.lk-vollbild .lk-frage-text{font-size:19px;}
@@ -347,11 +348,11 @@
   body.lk-vollbild .lk-richtig, body.lk-vollbild .lk-falsch{font-size:17px;}
   body.lk-vollbild .lk-ueber .btn-primary, body.lk-vollbild .lk-ueber .btn-ghost{min-height:48px; font-size:16px;}
   @media (orientation:landscape){
-    body.lk-vollbild.lk-vb-frage .lk-rahmen{right:min(46vw, 460px);}
+    body.lk-vollbild.lk-vb-frage .lk-rahmen video{object-position:left center;}
     body.lk-vollbild .lk-ueber{top:0; right:0; bottom:0; width:min(46vw, 460px); padding-top:calc(12px + env(safe-area-inset-top));}
   }
   @media (orientation:portrait){
-    body.lk-vollbild.lk-vb-frage .lk-rahmen{bottom:auto; height:calc(min(56.25vw, 42vh) + env(safe-area-inset-top));}
+    body.lk-vollbild.lk-vb-frage .lk-rahmen video{object-position:center top;}
     body.lk-vollbild .lk-ueber{left:0; right:0; bottom:0; top:calc(min(56.25vw, 42vh) + env(safe-area-inset-top)); padding-left:calc(12px + env(safe-area-inset-left));}
     body.lk-vollbild .lk-frage{margin:0 auto;}
   }
