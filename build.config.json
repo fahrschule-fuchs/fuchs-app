@@ -80,7 +80,9 @@
         "Zwei Lern-Kacheln: Online-Theorie + Theoriefragen (1.20)": "\"Online-Theorie\", \"Lektionen mit Video & Test\"",
         "Lernen = Theorie-Lektionen (1.20)": "function lkListeHTML(",
         "Ruecksprung in den Reiter Lernen (1.20)": "function lkZurListe()",
-        "Lektionsstand auf der Startseite (1.20)": "function sdLektionenHTML("
+        "Lektionsstand auf der Startseite (1.20)": "function sdLektionenHTML(",
+        "Pruefungssimulation: Hinweis auf der Startseite (1.23)": "function sdPraxsimHTML(",
+        "Pruefungssimulation: Auswertung (1.23)": "async function pxOeffnen("
       },
       "markenVerboten": {
         "_hinweis": "Darf NICHT mehr im gebauten www/index.html stehen (1.20: alte Kurzvideo-Liste ausgeblendet).",
@@ -165,7 +167,10 @@
         "Start wartet auf Keychain/Keystore (1.18)": "window.FuchsNative.speicherBereit()",
         "Theorie-Lektionen in der Schuelerakte (1.19)": "function akteLektionenHtml(",
         "7TF-Zusatzstunde vom Buero vorbelegt (1.19)": "function zusatzEntfernt(",
-        "pdf.js-Adresse mit Zoom-Fassung (1.19)": "pdf.min.js?v=3876"
+        "pdf.js-Adresse mit Zoom-Fassung (1.19)": "pdf.min.js?v=3876",
+        "Pruefprotokoll zur Pruefungssimulation (1.20)": "function pxFahrt(",
+        "Pruefprotokoll: Bewertung ohne Netz (1.20)": "function praxsimAuswerten(",
+        "Pruefprotokoll: Karte auf der Startseite (1.20)": "id=\"pxHeute\""
       },
       "markenNative": {
         "_hinweis": "Muss in www/fuchs-native.js stehen (1.18/1.19).",
